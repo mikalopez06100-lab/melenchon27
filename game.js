@@ -78,6 +78,8 @@ const ENEMIES = {
   bardelune: { name: 'Jordan Bardelune', hp: 1400, speed: 70, dmg: 14, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti tourner un TikTok.' },
   zemoir: { name: 'Éric Zémoir', hp: 2600, speed: 55, dmg: 22, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti en séance de dédicaces.' },
   lapeine: { name: 'Marine La Peine', hp: 3200, speed: 66, dmg: 24, xp: 50, scale: 4, r: 34, boss: true, out: 'Dédiabolisée… puis dégagée.' },
+  retaillo: { name: 'Bruno Retaillo', hp: 2800, speed: 60, dmg: 22, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti rétablir l’ordre ailleurs.' },
+  lezard: { name: 'David Lézard', hp: 2400, speed: 72, dmg: 20, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti bronzer sur la Croisette.' },
   magnat: { name: 'Le Magnat des Médias', hp: 4200, speed: 62, dmg: 30, xp: 50, scale: 4, r: 34, boss: true, final: true, out: 'Zappé.' },
 };
 const MOB_OUT = { troll: ['SIGNALE !', 'MASQUE !'], skin: ['AU VESTIAIRE !', 'DEGAGE !'], chroniqueur: ['COUPE AU MONTAGE !', 'PUB !'] };
@@ -133,14 +135,25 @@ function stageAt(x, y) {
 const stageReady = st => (G.stageCd[st.k] || 0) <= G.time;
 
 const MODES = {
-  eclair: { name: 'Meeting éclair', dur: 180, bosses: [[90, 'bardelune'], [135, 'zemoir'], [180, 'magnat']] },
-  campagne: { name: 'Campagne complète', dur: 600, bosses: [[90, 'bardelune'], [180, 'zemoir'], [270, 'lapeine'], [360, 'bardelune'], [450, 'zemoir'], [530, 'lapeine'], [600, 'magnat']] },
+  // Meeting éclair : La Peine + deux boss tirés au sort parmi les autres, puis le Magnat (voir bossPlan).
+  eclair: { name: 'Meeting éclair', dur: 180, bosses: [[60, '?'], [105, '?'], [145, '?'], [180, 'magnat']] },
+  campagne: { name: 'Campagne complète', dur: 600, bosses: [[75, 'bardelune'], [150, 'lezard'], [225, 'zemoir'], [300, 'retaillo'], [375, 'lapeine'], [450, 'lezard'], [525, 'retaillo'], [600, 'magnat']] },
   infini: { name: 'Mandat infini', dur: 0, bosses: null },
 };
 const xpNext = l => Math.round(2 + l * 2.5 + Math.pow(l, 1.5));
 
 // ───────── État ─────────
 let G = null, P = null;
+
+const MINI_BOSSES = ['bardelune', 'zemoir', 'retaillo', 'lezard'];
+function bossPlan(mode) {
+  const M = MODES[mode];
+  if (!M.bosses) return null;
+  if (mode !== 'eclair') return M.bosses.map(b => [...b]);
+  const pool = MINI_BOSSES.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+  const minis = [...pool, 'lapeine'].sort(() => Math.random() - 0.5);
+  return M.bosses.map(([t, k], i) => [t, k === '?' ? minis[i] : k]);
+}
 
 function stats() {
   const p = P.passives, u = save.up;
@@ -160,7 +173,7 @@ function startGame(mode) {
   P = { x: 0, y: 0, r: 14, face: 1, inv: 0, hp: 0, xp: 0, lvl: 1, next: xpNext(1), weapons: { verbe: 1 }, passives: {}, trail: 0 };
   G = {
     mode, time: 0, kills: 0, voix: 0, enemies: [], shots: [], eshots: [], pickups: [], zones: [], fx: [], fly: [], parts: [], texts: [],
-    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 50, bi: 0, allies: [], nextCard: 35, stageCd: {}, charge: 0, lift: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
+    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 50, bi: 0, bosses: bossPlan(mode), allies: [], nextCard: 35, stageCd: {}, charge: 0, lift: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
   };
   G.S = stats(); P.hp = G.S.maxHp;
   $('#hud').hidden = false;
@@ -228,6 +241,7 @@ function spawnBoss(type, hpMul = 1) {
 }
 function bossAI(e, dt, ux, uy) {
   e.ai -= dt;
+  if (e.hide > 0) e.hide -= dt;
   if (e.ai > 0) return;
   const hm = 1 + G.time / 150;
   switch (e.type) {
@@ -244,6 +258,19 @@ function bossAI(e, dt, ux, uy) {
       if (G.enemies.length < 420) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; makeEnemy('skin', e.x + Math.cos(a) * 70, e.y + Math.sin(a) * 70, hm); }
       addText(e.x, e.y - e.h / 2 - 8, 'RENFORTS !', '#ffc93c', 1, 10);
       break;
+    case 'retaillo':
+      // Rétablit l'ordre : un cercle de panneaux STOP qui s'élargit.
+      e.ai = 3.4;
+      for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + rnd(0, 0.3); G.eshots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 140, vy: Math.sin(a) * 140, life: 4.5, txt: 'STOP', dmg: Math.round(10 * e.dm) }); }
+      addText(e.x, e.y - e.h / 2 - 8, 'ORDRE !', '#2d6bd6', 1, 10);
+      break;
+    case 'lezard':
+      // Le lézard se camoufle (presque invisible, encaisse peu), puis réapparaît près de Jean-Luc et fonce.
+      if (!e.hide || e.hide <= 0) {
+        if (e.phase) { e.phase = 0; e.ai = 3.2; const a = rnd(0, TAU); e.x = P.x + Math.cos(a) * 190; e.y = P.y + Math.sin(a) * 190; e.dash = 0.45; addText(e.x, e.y - e.h / 2 - 8, 'COUPES BUDGETAIRES !', '#3fae4a', 1.2, 9); }
+        else { e.phase = 1; e.hide = 1.3; e.ai = 1.3; addText(e.x, e.y - e.h / 2 - 8, 'CAMOUFLAGE !', '#3fae4a', 1, 10); }
+      }
+      break;
     case 'magnat':
       e.ai = 3.2;
       if (G.enemies.length < 420) for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + rnd(0, 1); makeEnemy('chroniqueur', e.x + Math.cos(a) * 80, e.y + Math.sin(a) * 80, hm); }
@@ -258,7 +285,7 @@ function addText(x, y, s, c = '#fff', T = 0.6, size = 9) {
 }
 function hurt(e, base, kx = 0, ky = 0, quiet = false) {
   if (e.dead) return;
-  const dmg = Math.max(1, Math.round(base * G.S.dmgMul * rnd(0.9, 1.1)));
+  const dmg = Math.max(1, Math.round(base * G.S.dmgMul * rnd(0.9, 1.1) * (e.hide > 0 ? 0.25 : 1)));
   e.hp -= dmg; e.flash = 0.08;
   const kb = e.d.boss ? 0.06 : 1; e.kx += kx * kb; e.ky += ky * kb;
   if (G.texts.length < 70) addText(e.x + rnd(-6, 6), e.y - e.h / 2, '-' + dmg, quiet ? '#ffb3d6' : '#fff', 0.6, quiet ? 7 : 9);
@@ -445,12 +472,15 @@ function step(dt) {
   const M = MODES[G.mode];
 
   // Boss
-  if (M.bosses) {
-    // Boss plus légers en Meeting éclair et en début de campagne, plus costauds ensuite.
-    while (G.bi < M.bosses.length && t >= M.bosses[G.bi][0]) { spawnBoss(M.bosses[G.bi][1], M.dur <= 180 ? 0.85 : t < 200 ? 0.85 : 1 + (t - 200) / 400); G.bi++; }
+  if (G.bosses) {
+    // Boss plus légers en Meeting éclair (trois boss en 2 min 30) et en début de campagne, plus costauds ensuite.
+    while (G.bi < G.bosses.length && t >= G.bosses[G.bi][0]) {
+      const k = G.bosses[G.bi][1];
+      spawnBoss(k, M.dur <= 180 ? (k === 'magnat' ? 0.85 : 0.6) : t < 200 ? 0.8 : 1 + (t - 200) / 400); G.bi++;
+    }
   } else if (t >= (G.bi + 1) * 90) {
-    const cyc = ['bardelune', 'zemoir', 'lapeine', 'magnat'];
-    spawnBoss(cyc[G.bi % 4], 1 + Math.floor(G.bi / 4) * 0.8 + G.bi * 0.1); G.bi++;
+    const cyc = ['bardelune', 'lezard', 'zemoir', 'retaillo', 'lapeine', 'magnat'];
+    spawnBoss(cyc[G.bi % cyc.length], 1 + Math.floor(G.bi / cyc.length) * 0.8 + G.bi * 0.08); G.bi++;
   }
   // Essaims
   // En Mandat infini, la difficulté s'emballe après 5 minutes.
@@ -757,9 +787,11 @@ function render() {
     if (!!e.d.boss !== pass || !vis(e.x, e.y)) continue;
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(e.x - e.w * 0.3, e.y + e.h / 2 - 4, e.w * 0.6, 5);
     const img = e.flash > 0 ? spr(e.type, e.d.scale, 'white') : e.img;
+    if (e.hide > 0) ctx.globalAlpha = 0.18;
     const bob = (Math.sin(G.time * 10 + e.x * 0.1) > 0 ? 0 : 2) + (stageAt(e.x, e.y) ? STAGE_LIFT : 0);
     if (e.x > P.x) { ctx.save(); ctx.translate(e.x, 0); ctx.scale(-1, 1); ctx.drawImage(img, -e.w / 2, e.y - e.h / 2 - bob); ctx.restore(); }
     else ctx.drawImage(img, e.x - e.w / 2, e.y - e.h / 2 - bob);
+    ctx.globalAlpha = 1;
   }
   // Joueur
   const blink = P.inv > 0 && Math.floor(G.time * 20) % 2;
