@@ -56,8 +56,8 @@ const SPRITES = {
   jlm: {
     name: 'Jean-Luc, le Tribun',
     // 26 x 36 : plus grand que les opposants, crinière blanche rejetée en arrière,
-    // sourcils sombres, bouche de tribun, col Mao et badge rouge.
-    pal: { N: '#232a4f', n: '#151a35', P: '#1a1f3d', E: '#5a4a48' },
+    // sourcils sombres, lunettes, bouche de tribun, col Mao et badge rouge.
+    pal: { N: '#232a4f', n: '#151a35', P: '#1a1f3d', E: '#5a4a48', G: '#8f8a9c', L: '#d6e6f5' },
     rows: [
       '.........KKKKKKK..........',
       '......KKKWWWWWWWKK........',
@@ -69,9 +69,9 @@ const SPRITES = {
       '.KWwWWWWSSSSSSSSSSWK......',
       '.KWWWWWSSSSSSSSSSSSK......',
       '.KWWwWSEEEESSSEEEESK......',
-      '..KWWSSWKSSSSSSWKSSK......',
-      '..KWWSsSSSSsSSSSsSSK..KK..',
-      '..KSSSSSSSSsSSSSSSSK.KSSK.',
+      '..KWWSGGGGGSSGGGGGSK......',
+      '..KWWGGLKLGGGGLKLGSK..KK..',
+      '..KSSSGGGGGSsGGGGGSK.KSSK.',
       '..KsSSSSSSSsSSSSSSSK.KSSK.',
       '...KSSSSSSssSSSSSSK..KSSK.',
       '...KSSSSKMMMMMKSSSK..KSSK.',
