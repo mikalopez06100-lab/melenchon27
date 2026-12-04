@@ -33,3 +33,14 @@ Zéro dépendance, zéro build. Les sprites de `sprites.js` sont pensés pour ê
 1. Ajouter une grille dans `SPRITES` (`sprites.js`), 20 px de large.
 2. Ajouter sa fiche dans `ENEMIES` (`game.js`) : PV, vitesse, dégâts, phrase de sortie.
 3. Le placer dans `spawnMob` (essaim) ou dans la liste `bosses` d'un mode.
+
+## Équilibrage
+
+`tools/bot.js` fait jouer un bot en accéléré dans le navigateur (il s'écarte des ennemis proches et ramasse les voix). Sur la page du jeu, dans la console :
+
+```js
+const s = document.createElement('script'); s.src = 'tools/bot.js'; document.body.append(s);
+botReport('eclair', 4, 0.6)   // mode, nombre de parties, habileté (0 à 1)
+```
+
+Repères au 4 décembre 2026 (habileté 0.6, joueur moyen qui reste au contact) : environ une victoire sur deux en Meeting éclair (3:20 à 4:00), une sur deux en Campagne complète, et un Mandat infini qui se termine entre 6 et 17 minutes.

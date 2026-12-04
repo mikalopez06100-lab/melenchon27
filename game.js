@@ -75,7 +75,7 @@ const ENEMIES = {
   troll: { name: 'Le Troll Anonyme', hp: 10, speed: 95, dmg: 4, xp: 1, scale: 2, r: 11, out: 'Signalé, masqué.' },
   skin: { name: 'Le Crâne Rasé', hp: 20, speed: 78, dmg: 7, xp: 1, scale: 2, r: 15, out: 'Renvoyé au vestiaire.' },
   chroniqueur: { name: 'Le Chroniqueur de Plateau', hp: 40, speed: 62, dmg: 11, xp: 5, scale: 2, r: 15, out: 'Coupé au montage.' },
-  bardelune: { name: 'Jordan Bardelune', hp: 1800, speed: 74, dmg: 20, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti tourner un TikTok.' },
+  bardelune: { name: 'Jordan Bardelune', hp: 1400, speed: 70, dmg: 14, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti tourner un TikTok.' },
   zemoir: { name: 'Éric Zémoir', hp: 2600, speed: 55, dmg: 22, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti en séance de dédicaces.' },
   lapeine: { name: 'Marine La Peine', hp: 3200, speed: 66, dmg: 24, xp: 50, scale: 4, r: 34, boss: true, out: 'Dédiabolisée… puis dégagée.' },
   magnat: { name: 'Le Magnat des Médias', hp: 4200, speed: 62, dmg: 30, xp: 50, scale: 4, r: 34, boss: true, final: true, out: 'Zappé.' },
@@ -109,7 +109,7 @@ const MODES = {
   campagne: { name: 'Campagne complète', dur: 600, bosses: [[90, 'bardelune'], [180, 'zemoir'], [270, 'lapeine'], [360, 'bardelune'], [450, 'zemoir'], [530, 'lapeine'], [600, 'magnat']] },
   infini: { name: 'Mandat infini', dur: 0, bosses: null },
 };
-const xpNext = l => Math.round(3 + l * 3 + Math.pow(l, 1.6));
+const xpNext = l => Math.round(2 + l * 2.5 + Math.pow(l, 1.5));
 
 // ───────── État ─────────
 let G = null, P = null;
@@ -121,7 +121,7 @@ function stats() {
     cdMul: 1 - 0.1 * (p.meeting || 0),
     maxHp: 100 + 25 * (p.colmao || 0) + 10 * u.vital,
     regen: 0.5 * (p.colmao || 0),
-    magnet: 115 * (1 + 0.35 * (p.aimant || 0)) * (1 + 0.1 * u.magnet),
+    magnet: 150 * (1 + 0.35 * (p.aimant || 0)) * (1 + 0.1 * u.magnet),
     speed: 155 * (1 + 0.08 * (p.aimant || 0)) * (1 + 0.05 * u.speed),
   };
 }
@@ -132,7 +132,7 @@ function startGame(mode) {
   P = { x: 0, y: 0, r: 14, face: 1, inv: 0, hp: 0, xp: 0, lvl: 1, next: xpNext(1), weapons: { verbe: 1 }, passives: {}, trail: 0 };
   G = {
     mode, time: 0, kills: 0, voix: 0, enemies: [], shots: [], eshots: [], pickups: [], zones: [], fx: [], fly: [], parts: [], texts: [],
-    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 30, bi: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
+    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 50, bi: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
   };
   G.S = stats(); P.hp = G.S.maxHp;
   $('#hud').hidden = false;
@@ -156,6 +156,12 @@ function query(x, y, r, cb) {
     const a = grid.get(cx * 100003 + cy); if (a) for (const e of a) cb(e);
   }
 }
+// Boss le plus proche à portée : les armes ciblées lui réservent une partie de leurs tirs.
+function nearBoss(maxR) {
+  let best = null, bd = maxR * maxR;
+  for (const e of G.enemies) { if (e.dead || !e.d.boss) continue; const d = (e.x - P.x) ** 2 + (e.y - P.y) ** 2; if (d < bd) { bd = d; best = e; } }
+  return best;
+}
 function nearest(x, y, maxR) {
   let best = null, bd = maxR * maxR;
   for (const e of G.enemies) { if (e.dead) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; best = e; } }
@@ -169,7 +175,7 @@ function edgePos(extra = 60) {
 }
 function makeEnemy(type, x, y, hpMul = 1) {
   const d = ENEMIES[type], img = spr(type, d.scale);
-  const e = { type, d, x, y, hp: d.hp * hpMul, max: d.hp * hpMul, kx: 0, ky: 0, flash: 0, slow: 0, hcd: 0, ai: rnd(1.5, 2.5), dash: 0, img, w: img.width, h: img.height, dead: false };
+  const e = { type, d, x, y, hp: d.hp * hpMul, max: d.hp * hpMul, kx: 0, ky: 0, flash: 0, slow: 0, hcd: 0, ai: rnd(1.5, 2.5), dash: 0, dm: d.boss ? 1 : 1 + G.time / 240, sm: MODES[G.mode].dur ? 1 : 1 + Math.max(0, G.time - 300) / 600, img, w: img.width, h: img.height, dead: false };
   G.enemies.push(e);
   save.seen[type] = 1;
   return e;
@@ -182,8 +188,9 @@ function spawnMob(t, hpMul) {
   for (let i = 0; i < n; i++) makeEnemy(type, x + rnd(-30, 30), y + rnd(-30, 30), hpMul);
 }
 function ring(type, n, hpMul) {
-  const R = Math.hypot(VW, VH) / ZOOM / 2 + 30;
-  for (let i = 0; i < n; i++) { const a = i / n * TAU; makeEnemy(type, P.x + Math.cos(a) * R, P.y + Math.sin(a) * R, hpMul); }
+  // Arc de 270° : on laisse toujours une sortie au joueur.
+  const R = Math.hypot(VW, VH) / ZOOM / 2 + 30, gap = rnd(0, TAU);
+  for (let i = 0; i < n; i++) { const a = gap + TAU / 8 + i / (n - 1) * TAU * 0.75; makeEnemy(type, P.x + Math.cos(a) * R, P.y + Math.sin(a) * R, hpMul); }
 }
 function spawnBoss(type, hpMul = 1) {
   const [x, y] = edgePos(40);
@@ -196,22 +203,22 @@ function bossAI(e, dt, ux, uy) {
   if (e.ai > 0) return;
   const hm = 1 + G.time / 150;
   switch (e.type) {
-    case 'bardelune': e.ai = 3; e.dash = 0.55; addText(e.x, e.y - e.h / 2 - 8, 'SELFIE !', '#22e3ff', 1, 10); break;
+    case 'bardelune': e.ai = 3.8; e.dash = 0.5; addText(e.x, e.y - e.h / 2 - 8, 'SELFIE !', '#22e3ff', 1, 10); break;
     case 'zemoir':
       e.ai = 2.2;
       for (let i = -2; i <= 2; i++) {
         const a = Math.atan2(uy, ux) + i * 0.22;
-        G.eshots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, life: 4, txt: pick(['1515', '800', '1214', '1685', '987', '1066']), dmg: 10 });
+        G.eshots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, life: 4, txt: pick(['1515', '800', '1214', '1685', '987', '1066']), dmg: Math.round(10 * e.dm) });
       }
       break;
     case 'lapeine':
       e.ai = 4;
-      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; makeEnemy('skin', e.x + Math.cos(a) * 70, e.y + Math.sin(a) * 70, hm); }
+      if (G.enemies.length < 420) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; makeEnemy('skin', e.x + Math.cos(a) * 70, e.y + Math.sin(a) * 70, hm); }
       addText(e.x, e.y - e.h / 2 - 8, 'RENFORTS !', '#ffc93c', 1, 10);
       break;
     case 'magnat':
       e.ai = 3.2;
-      for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + rnd(0, 1); makeEnemy('chroniqueur', e.x + Math.cos(a) * 80, e.y + Math.sin(a) * 80, hm); }
+      if (G.enemies.length < 420) for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + rnd(0, 1); makeEnemy('chroniqueur', e.x + Math.cos(a) * 80, e.y + Math.sin(a) * 80, hm); }
       addText(e.x, e.y - e.h / 2 - 8, 'ZAPPING !', '#ff4fa3', 1, 10);
       break;
   }
@@ -231,8 +238,8 @@ function hurt(e, base, kx = 0, ky = 0, quiet = false) {
   if (e.hp <= 0) degage(e);
 }
 function drop(x, y, k) {
-  const v = { b1: 1, b5: 5, urne: 50 }[k];
-  if (G.pickups.length > 450) { const p = pick(G.pickups); p.v += v; p.k = p.k === 'urne' ? 'urne' : 'b5'; return; }
+  const v = { b1: 1, b5: 5, urne: 50, soin: 0 }[k];
+  if (G.pickups.length > 450 && k !== 'soin') { const p = pick(G.pickups); p.v += v; p.k = p.k === 'urne' ? 'urne' : 'b5'; return; }
   G.pickups.push({ x, y, k, v, mag: k === 'urne', sp: 0 });
 }
 function degage(e) {
@@ -250,6 +257,7 @@ function degage(e) {
     if (e.d.final && MODES[G.mode].dur) G.winAt = G.time + 1.6;
   } else {
     drop(e.x, e.y, e.d.xp >= 5 ? 'b5' : 'b1');
+    if (Math.random() < (e.type === 'chroniqueur' ? 0.04 : 0.006)) drop(e.x + 10, e.y, 'soin');
     sfx('degage');
     if (Math.random() < 0.05) addText(e.x, e.y - 30, pick(MOB_OUT[e.type]), '#22e3ff', 1, 8);
   }
@@ -265,12 +273,14 @@ function hurtPlayer(d) {
 const WEAP = {
   verbe(L, S) {
     if (G.wt.verbe > 0) return;
-    const tgt = nearest(P.x, P.y, 640);
+    const tgt = nearest(P.x, P.y, 640) || nearBoss(820);
     if (!tgt) { G.wt.verbe = 0.1; return; }
     G.wt.verbe = (0.8 - 0.06 * (L - 1)) * S.cdMul;
-    const n = [1, 2, 2, 3, 4, 5][L - 1], base = Math.atan2(tgt.y - P.y, tgt.x - P.x);
+    const n = [1, 2, 2, 3, 4, 5][L - 1], boss = nearBoss(820);
+    const nb = boss ? Math.ceil(n / 2) : 0, aim = e => Math.atan2(e.y - P.y, e.x - P.x);
     for (let i = 0; i < n; i++) {
-      const a = base + (i - (n - 1) / 2) * 0.14;
+      const grp = i < nb, k = grp ? i : i - nb, m = grp ? nb : n - nb;
+      const a = aim(grp ? boss : tgt) + (k - (m - 1) / 2) * 0.14;
       G.shots.push({ k: 'verbe', x: P.x, y: P.y - 8, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, life: 1.1, dmg: 10 + 2.5 * (L - 1), pierce: L >= 6 ? 3 : L >= 3 ? 2 : 1, hit: new Set() });
     }
     sfx('shoot');
@@ -302,7 +312,7 @@ const WEAP = {
   tract(L, S) {
     if (G.wt.tract > 0) return;
     G.wt.tract = (2.3 - 0.15 * L) * S.cdMul;
-    const tgt = nearest(P.x, P.y, 400), n = [1, 1, 2, 2, 3, 4][L - 1];
+    const tgt = nearBoss(650) || nearest(P.x, P.y, 400), n = [1, 1, 2, 2, 3, 4][L - 1];
     const base = tgt ? Math.atan2(tgt.y - P.y, tgt.x - P.x) : rnd(0, TAU);
     for (let i = 0; i < n; i++) {
       const a = base + i / n * TAU;
@@ -315,8 +325,9 @@ const WEAP = {
     const n = [2, 3, 3, 4, 5, 6][L - 1], R = 42 + 4 * L + (L >= 3 ? 8 : 0);
     const hw = VW / ZOOM / 2, hh = VH / ZOOM / 2;
     const vis = G.enemies.filter(e => !e.dead && Math.abs(e.x - P.x) < hw && Math.abs(e.y - P.y) < hh);
+    const boss = nearBoss(Math.max(hw, hh));
     for (let i = 0; i < n; i++) {
-      const e = vis.length ? pick(vis) : null;
+      const e = i === 0 && boss ? boss : vis.length ? pick(vis) : null;
       G.zones.push({ x: e ? e.x : P.x + rnd(-220, 220), y: e ? e.y : P.y + rnd(-220, 220), r: R, t: 0.4, dmg: 24 + 7 * L });
     }
   },
@@ -346,16 +357,19 @@ function step(dt) {
 
   // Boss
   if (M.bosses) {
-    while (G.bi < M.bosses.length && t >= M.bosses[G.bi][0]) { spawnBoss(M.bosses[G.bi][1]); G.bi++; }
+    // Boss plus légers en Meeting éclair et en début de campagne, plus costauds ensuite.
+    while (G.bi < M.bosses.length && t >= M.bosses[G.bi][0]) { spawnBoss(M.bosses[G.bi][1], M.dur <= 180 ? 0.85 : t < 200 ? 0.85 : 1 + (t - 200) / 400); G.bi++; }
   } else if (t >= (G.bi + 1) * 90) {
     const cyc = ['bardelune', 'zemoir', 'lapeine', 'magnat'];
     spawnBoss(cyc[G.bi % 4], 1 + Math.floor(G.bi / 4) * 0.8 + G.bi * 0.1); G.bi++;
   }
   // Essaims
-  const hpMul = 1 + t / 150;
-  G.spawnAcc += dt * Math.min(0.8 + t / 22, M.dur ? 11 : 18);
-  while (G.spawnAcc >= 1) { G.spawnAcc--; if (G.enemies.length < 380) spawnMob(t, hpMul); }
-  if (t >= G.nextWave) { G.nextWave += 30; ring('troll', 26 + Math.floor(t / 30) * 4, hpMul); }
+  // En Mandat infini, la difficulté s'emballe après 5 minutes.
+  const hpMul = 1 + t / 200 + (M.dur ? 0 : Math.pow(Math.max(0, t - 300) / 200, 2));
+  G.spawnAcc += dt * Math.min(0.7 + t / 26, M.dur ? 11 : 18);
+  const cap = M.dur ? 380 : Math.min(620, 380 + Math.max(0, t - 300) / 2);
+  while (G.spawnAcc >= 1) { G.spawnAcc--; if (G.enemies.length < cap) spawnMob(t, hpMul); }
+  if (t >= G.nextWave) { G.nextWave += 35; ring('troll', 18 + Math.floor(t / 35) * 3, hpMul); }
 
   // Joueur
   let mx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.q || keys.a ? 1 : 0);
@@ -377,13 +391,13 @@ function step(dt) {
   for (const e of G.enemies) {
     if (e.dead) continue;
     const dx = P.x - e.x, dy = P.y - e.y, dist = Math.hypot(dx, dy) || 1;
-    let sp = e.d.speed * (1 - e.slow); e.slow = 0;
-    if (e.dash > 0) { e.dash -= dt; sp *= 3.2; }
+    let sp = e.d.speed * e.sm * (1 - e.slow); e.slow = 0;
+    if (e.dash > 0) { e.dash -= dt; sp *= 2.3; }
     e.x += dx / dist * sp * dt + e.kx * dt; e.y += dy / dist * sp * dt + e.ky * dt;
     e.kx *= dec; e.ky *= dec; e.flash -= dt; e.hcd -= dt;
     if (e.d.boss) bossAI(e, dt, dx / dist, dy / dist);
     else if (dist > far) { const [x, y] = edgePos(); e.x = x; e.y = y; }
-    if (dist < e.d.r + P.r && P.inv <= 0 && !G.over) hurtPlayer(e.d.dmg);
+    if (dist < e.d.r + P.r && P.inv <= 0 && !G.over) { hurtPlayer(Math.round(e.d.dmg * e.dm)); if (e.d.boss) { e.kx -= dx / dist * 260; e.ky -= dy / dist * 260; e.dash = 0; } }
   }
   for (const e of G.enemies) {
     if (e.dead || e.d.boss) continue;
@@ -445,7 +459,11 @@ function step(dt) {
     const dx = P.x - p.x, dy = P.y - p.y, d = Math.hypot(dx, dy) || 1;
     if (!p.mag && d < S.magnet) p.mag = true;
     if (p.mag) { p.sp += dt * 700; const v = Math.min(d, (360 + p.sp) * dt); p.x += dx / d * v; p.y += dy / d * v; }
-    if (d < P.r + 10) { p.got = true; gainXP(p.v); }
+    if (d < P.r + 10) {
+      p.got = true;
+      if (p.k === 'soin') { P.hp = Math.min(S.maxHp, P.hp + 30); addText(P.x, P.y - 40, '+30 PV', '#7dff8a', 0.9, 9); sfx('buy'); }
+      else gainXP(p.v);
+    }
   }
   G.pickups = G.pickups.filter(p => !p.got);
 
@@ -579,6 +597,7 @@ function render() {
   // Voix au sol
   for (const p of G.pickups) {
     if (!vis(p.x, p.y)) continue;
+    if (p.k === 'soin') { drawSandwich(p.x, p.y + Math.sin(G.time * 5) * 2); continue; }
     const img = p.k === 'urne' ? spr('urne', 3) : spr('bulletin', p.k === 'b5' ? 3 : 2);
     ctx.drawImage(img, p.x - img.width / 2, p.y - img.height / 2 + Math.sin(G.time * 5 + p.x) * 2);
   }
@@ -649,6 +668,12 @@ function render() {
     ctx.fillStyle = 'rgba(34,227,255,0.55)';
     ctx.beginPath(); ctx.arc(joy.ox + joy.dx, joy.oy + joy.dy, 22, 0, TAU); ctx.fill();
   }
+}
+
+// Sandwich de soin (pain, jambon, salade) dessiné en pixels
+function drawSandwich(x, y) {
+  const c = [['#140c1c', -11, -8, 22, 16], ['#e0a14a', -10, -7, 20, 5], ['#7dff8a', -10, -2, 20, 2], ['#ff8fa6', -10, 0, 20, 3], ['#e0a14a', -10, 3, 20, 4], ['#fff6e9', -6, -6, 3, 1], ['#fff6e9', 2, -6, 3, 1]];
+  for (const [f, a, b, w, h] of c) { ctx.fillStyle = f; ctx.fillRect(x + a, y + b, w, h); }
 }
 
 // ───────── HUD ─────────
