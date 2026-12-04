@@ -103,7 +103,56 @@ const ENEMIES = {
   lezard: { name: 'David Lézard', hp: 2400, speed: 72, dmg: 20, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti bronzer sur la Croisette.' },
   magnat: { name: 'Le Magnat des Médias', hp: 4200, speed: 62, dmg: 30, xp: 50, scale: 4, r: 34, boss: true, final: true, out: 'Zappé.' },
 };
-const MOB_OUT = { troll: ['SIGNALE !', 'MASQUE !'], skin: ['AU VESTIAIRE !', 'DEGAGE !'], chroniqueur: ['COUPE AU MONTAGE !', 'PUB !'] };
+const MOB_OUT = {
+  troll: ['SIGNALE !', 'MASQUE !', 'COMPTE SUSPENDU !', 'BLOQUE !', 'RATIO !'],
+  skin: ['AU VESTIAIRE !', 'DEGAGE !', 'RETOUR A LA SALLE DE MUSCU !', 'CASQUE PAS FOURNI !'],
+  chroniqueur: ['COUPE AU MONTAGE !', 'PUB !', 'FIN DE L EMISSION !', 'RENDEZ L ANTENNE !', 'AUDIMAT ZERO !'],
+};
+
+// ───────── Répliques (parodie) ─────────
+// Bulles au-dessus des personnages. Texte en capitales sans accents (police pixel).
+const QUIPS = {
+  troll: ['SOURCE ?', 'LOL', 'T AS LU L ARTICLE ?', 'PREMIER !', 'JE DIS CA JE DIS RIEN', 'POUCE ROUGE', 'FAKE !', '+1'],
+  skin: ['GRRR', 'BAGARRE !', 'QUI TU REGARDES ?', 'JE SAIS PAS LIRE MAIS JE VOTE', 'OU EST MON BOMBER ?'],
+  chroniqueur: ['ON NE PEUT PLUS RIEN DIRE !', 'JE DIS CE QUE JE PENSE', 'C EST UN SCANDALE', 'APRES LA PUB', 'QUATRE HEURES D ANTENNE !', 'DEBAT ? QUEL DEBAT ?'],
+  bardelune: {
+    intro: 'SALUT LES ABONNES !',
+    say: ['ABONNEZ-VOUS !', 'MON PROGRAMME ? BIENTOT.', 'JE REPONDRAI EN STORY', 'UN SELFIE AVANT ?', 'PAS DE QUESTION, QUE DES VUES', 'JE PEUX REFAIRE LA PRISE ?', 'LIKEZ, PARTAGEZ, VOTEZ'],
+    out: ['Reparti tourner un TikTok.', 'Parti vérifier ses likes.', 'A filmé sa défaite en vertical.', 'Son programme arrive… bientôt.'],
+  },
+  lapeine: {
+    intro: 'NOUVEAU LOGO, MEME RECETTE !',
+    say: ['ON A CHANGE LE NOM !', 'DEDIABOLISEE, PROMIS', 'C EST PAS MOI, C EST LE LOGO', 'RENFORTS, VITE !', 'JE SUIS TRES MODEREE', 'MES CHATS VOTENT POUR MOI'],
+    out: ['Dédiabolisée… puis dégagée.', 'Repartie changer le nom du parti.', 'Repartie s’occuper de ses chats.'],
+  },
+  zemoir: {
+    intro: 'EN 1515, DEJA...',
+    say: ['C ETAIT MIEUX AVANT', 'J AI UN LIVRE A VENDRE', 'DEDICACE ?', 'LISEZ MON CHAPITRE 12', 'PETAIN... NON RIEN', 'L HISTOIRE ME DONNERA RAISON'],
+    out: ['Reparti en séance de dédicaces.', 'Reparti réécrire l’Histoire.', 'Reparti en 1515.'],
+  },
+  retaillo: {
+    intro: 'L ORDRE EST ARRIVE !',
+    say: ['CIRCULEZ !', 'ORDRE ! ORDRE !', 'PAPIERS, S IL VOUS PLAIT', 'TOUT EST INTERDIT SAUF MOI', 'JE RETABLIS, TU RETABLIS...', 'ARTICLE 1 : C EST MOI QUI DECIDE'],
+    out: ['Reparti rétablir l’ordre ailleurs.', 'Circulé. Rien à voir.', 'Reparti remplir des formulaires.'],
+  },
+  lezard: {
+    intro: 'MOINS D ETAT, PLUS DE SOLEIL !',
+    say: ['MOINS D ETAT !', 'JE COUPE TOUT', 'BUDGET : ZERO', 'ON SE VOIT A CANNES ?', 'PRIVATISONS LA PLAGE', 'LE SERVICE PUBLIC ? CONNAIS PAS', 'JE ME FAIS DISCRET...'],
+    out: ['Reparti bronzer sur la Croisette.', 'Coupé dans son propre budget.', 'Reparti en tapis rouge.'],
+  },
+  magnat: {
+    intro: 'BIENVENUE SUR MA CHAINE !',
+    say: ['C EST MA CHAINE', 'ON VOUS RAPPELLE', 'COUPEZ !', 'TOUT EST A VENDRE', 'J AI RACHETE LE DECOR', 'VOTRE TEMPS DE CERVEAU M APPARTIENT', 'CHRONIQUEURS, A L ANTENNE !'],
+    out: ['Zappé.', 'Changé de chaîne.', 'Interrompu par une page de pub.'],
+  },
+  jlm: ['QU ILS S EN AILLENT TOUS !', 'DEGAGEZ !', 'LE BRUIT ET LA FUREUR !', 'A LA 6E !', 'RESISTANCE !', 'LA REPUBLIQUE, C EST MOI !', 'JE PARLE AU PEUPLE, MOI !', 'ON VA GAGNER !'],
+  jlmBoss: ['UN DE MOINS !', 'AU SUIVANT !', 'ET UN DEGAGE DE PLUS !', 'ILS SONT TOUS PAREILS !', 'LE PEUPLE A PARLE !'],
+};
+function say(ent, text, T = 2.2, col = '#140c1c') {
+  if (G.bubbles.length >= 5 && !ent.d?.boss && ent !== P) return;
+  G.bubbles = G.bubbles.filter(b => b.ent !== ent);
+  G.bubbles.push({ ent, s: text, t: T, T, col });
+}
 
 const WEAPONS = {
   verbe: { name: 'Le Verbe Tribunicien', ico: '!', base: 'Des points d’exclamation perforants filent vers l’ennemi le plus proche.', up: ['', '+1 tir', 'Perce 2 ennemis, plus de dégâts', '+1 tir', '+1 tir, cadence accrue', '5 tirs, perce 3 ennemis'] },
@@ -207,11 +256,11 @@ async function showLeaderboard(mode = lbMode, keepMsg = false) {
 // Renforts ponctuels : une carte d'adhérent apparaît près de Jean-Luc ; la ramasser fait venir un allié 20 s.
 // Noms parodiques, comme pour les adversaires.
 const ALLIES = {
-  bompart: { name: 'Manu Bompart', role: 'Le Stratège : tire des notes de synthèse en rafale.', cry: 'ON A UN PLAN !' },
-  panache: { name: 'Mathilde Panache', role: 'La Présidente de groupe : motion de censure autour d’elle.', cry: 'MOTION DE CENSURE !' },
-  boyart: { name: 'Louis Boyart', role: 'Le Benjamin : fonce dans le tas.', cry: 'ON LACHE RIEN !' },
+  bompart: { name: 'Manu Bompart', role: 'Le Stratège : tire des notes de synthèse en rafale.', cry: 'ON A UN PLAN !', say: ['J AI UN TABLEUR POUR CA', 'TOUT EST CHIFFRE !', 'NOTE DE SYNTHESE !', 'C ETAIT PREVU'] },
+  panache: { name: 'Mathilde Panache', role: 'La Présidente de groupe : motion de censure autour d’elle.', cry: 'MOTION DE CENSURE !', say: ['RAPPEL AU REGLEMENT !', 'ON DEPOSE UN AMENDEMENT', 'A L ASSEMBLEE !', 'SUSPENSION DE SEANCE !'] },
+  boyart: { name: 'Louis Boyart', role: 'Le Benjamin : fonce dans le tas.', cry: 'ON LACHE RIEN !', say: ['EN DIRECT SUR MON STREAM !', 'LA JEUNESSE EST LA !', 'CHAUD DEVANT !', 'J ARRIVE !'] },
 };
-const ALLY_DUR = 20, CARD_EVERY = 50, CARD_LIFE = 18;
+const ALLY_DUR = 22, CARD_EVERY = 30, CARD_LIFE = 18;
 
 // Estrades de meeting : une par bloc de 1100 px. Rester 1 s dessus déclenche un discours
 // qui dégage tous les opposants autour (les boss perdent 8 % de leurs PV). Recharge 30 s.
@@ -271,7 +320,7 @@ function startGame(mode) {
   P = { x: 0, y: 0, r: 14, face: 1, inv: 0, hp: 0, xp: 0, lvl: 1, next: xpNext(1), weapons: { verbe: 1 }, passives: {}, trail: 0 };
   G = {
     mode, time: 0, kills: 0, voix: 0, enemies: [], shots: [], eshots: [], pickups: [], zones: [], fx: [], fly: [], parts: [], texts: [],
-    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 50, bi: 0, bosses: bossPlan(mode), score: 0, combo: 0, bossKills: 0, allies: [], nextCard: 35, stageCd: {}, charge: 0, lift: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
+    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 50, bi: 0, bosses: bossPlan(mode), score: 0, combo: 0, bossKills: 0, allies: [], nextCard: 20, bubbles: [], nextQuip: 6, stageCd: {}, charge: 0, lift: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
   };
   G.S = stats(); P.hp = G.S.maxHp;
   $('#hud').hidden = false;
@@ -333,9 +382,13 @@ function ring(type, n, hpMul) {
 }
 function spawnBoss(type, hpMul = 1) {
   const [x, y] = edgePos(40);
-  makeEnemy(type, x, y, hpMul);
+  const e = makeEnemy(type, x, y, hpMul);
+  e.quip = rnd(5, 8);
   banner('ALERTE', `${noAcc(ENEMIES[type].name).toUpperCase()} ENTRE EN SCENE`);
+  say(e, QUIPS[type].intro, 3);
   sfx('boss'); vibrate([60, 40, 60]);
+  // Un camarade accourt à chaque boss.
+  if (G.allies.length < 2) G.allyAt = G.time + 1.8;
 }
 function bossAI(e, dt, ux, uy) {
   e.ai -= dt;
@@ -409,14 +462,15 @@ function degage(e) {
   if (e.d.boss) {
     drop(e.x, e.y, 'urne');
     for (let i = 0; i < 12; i++) drop(e.x + rnd(-60, 60), e.y + rnd(-60, 60), 'b5');
-    banner('DEGAGE !', noAcc(e.d.out).toUpperCase());
+    banner('DEGAGE !', noAcc(pick(QUIPS[e.type].out)).toUpperCase());
+    say(P, pick(QUIPS.jlmBoss), 2);
     sfx('win'); vibrate([80, 50, 80]); G.shake = 0.3;
     if (e.d.final && MODES[G.mode].dur) G.winAt = G.time + 1.6;
   } else {
     drop(e.x, e.y, e.d.xp >= 5 ? 'b5' : 'b1');
     if (Math.random() < (e.type === 'chroniqueur' ? 0.04 : 0.006)) drop(e.x + 10, e.y, 'soin');
     sfx('degage');
-    if (Math.random() < 0.05) addText(e.x, e.y - 30, pick(MOB_OUT[e.type]), '#22e3ff', 1, 8);
+    if (Math.random() < 0.06) addText(e.x, e.y - 30, pick(MOB_OUT[e.type]), '#22e3ff', 1, 8);
   }
 }
 function hurtPlayer(d) {
@@ -424,7 +478,7 @@ function hurtPlayer(d) {
   G.combo = 0;
   P.hp -= d; P.inv = 0.55; G.shake = 0.22;
   sfx('hurt'); vibrate(35);
-  if (G.time - G.lastQuote > 8) { G.lastQuote = G.time; addText(P.x, P.y - 44, 'LA REPUBLIQUE, C\'EST MOI !', '#ffc93c', 1.6, 9); }
+  if (G.time - G.lastQuote > 8) { G.lastQuote = G.time; say(P, pick(QUIPS.jlm), 1.6); }
   if (P.hp <= 0) { P.hp = 0; endGame(false); }
 }
 
@@ -448,16 +502,17 @@ function summonAlly() {
   const type = pick(free), d = ALLIES[type], img = spr(type, 2);
   G.allies.push({ type, d, img, x: P.x + rnd(-40, 40), y: P.y + 60, t: ALLY_DUR, cd: 0.5, dash: 0, vx: 0, vy: 0, hit: new Set(), face: 1, slot: G.allies.length });
   banner('RENFORT !', `${noAcc(d.name).toUpperCase()} REJOINT LE MEETING`);
-  addText(P.x, P.y - 60, d.cry, '#ff4fa3', 1.6, 10);
+  say(G.allies[G.allies.length - 1], d.cry, 2.4);
   sfx('level'); vibrate([30, 30, 30]);
 }
 function updateAllies(dt) {
   const pw = 1 + G.time / 300;
   for (const a of G.allies) {
     a.t -= dt; a.cd -= dt;
+    if ((a.quip = (a.quip ?? rnd(6, 9)) - dt) <= 0) { a.quip = rnd(7, 11); say(a, pick(a.d.say), 2); }
     if (a.dash > 0) {
       a.dash -= dt; a.x += a.vx * dt; a.y += a.vy * dt;
-      query(a.x, a.y, 34, e => { if (e.dead || a.hit.has(e) || Math.hypot(e.x - a.x, e.y - a.y) > e.d.r + 18) return; a.hit.add(e); hurt(e, 30 * pw, a.vx * 0.9, a.vy * 0.9); });
+      query(a.x, a.y, 34, e => { if (e.dead || a.hit.has(e) || Math.hypot(e.x - a.x, e.y - a.y) > e.d.r + 18) return; a.hit.add(e); hurt(e, 22 * pw, a.vx * 0.9, a.vy * 0.9); });
     } else {
       // Suit Jean-Luc, un peu en retrait, chacun à sa place.
       const ang = G.time * 0.8 + a.slot * TAU / 3, tx = P.x + Math.cos(ang) * 80, ty = P.y + Math.sin(ang) * 55;
@@ -468,15 +523,15 @@ function updateAllies(dt) {
     if (a.cd > 0) continue;
     if (a.type === 'bompart') {
       const tgt = nearBoss(520) || nearest(a.x, a.y, 480);
-      a.cd = 0.35;
+      a.cd = 0.45;
       if (tgt) {
         const ang = Math.atan2(tgt.y - a.y, tgt.x - a.x);
-        G.shots.push({ k: 'verbe', ally: true, x: a.x, y: a.y - 8, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, life: 1, dmg: 15 * pw, pierce: 2, hit: new Set() });
+        G.shots.push({ k: 'verbe', ally: true, x: a.x, y: a.y - 8, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, life: 1, dmg: 10 * pw, pierce: 2, hit: new Set() });
         a.face = Math.sign(tgt.x - a.x) || a.face;
       }
     } else if (a.type === 'panache') {
       a.cd = 1.4;
-      query(a.x, a.y, 140, e => { if (e.dead) return; const dx = e.x - a.x, dy = e.y - a.y, d = Math.hypot(dx, dy) || 1; if (d < 140 + e.d.r * 0.5) hurt(e, 34 * pw, dx / d * 420, dy / d * 420); });
+      query(a.x, a.y, 140, e => { if (e.dead) return; const dx = e.x - a.x, dy = e.y - a.y, d = Math.hypot(dx, dy) || 1; if (d < 140 + e.d.r * 0.5) hurt(e, 24 * pw, dx / d * 420, dy / d * 420); });
       G.fx.push({ k: 'ring', x: a.x, y: a.y, r: 140, t: 0.3, T: 0.3, c: '255,79,163' });
     } else if (a.type === 'boyart') {
       const tgt = nearest(a.x, a.y, 380);
@@ -581,7 +636,7 @@ function step(dt) {
     // Boss plus légers en Meeting éclair (trois boss en 2 min 30) et en début de campagne, plus costauds ensuite.
     while (G.bi < G.bosses.length && t >= G.bosses[G.bi][0]) {
       const k = G.bosses[G.bi][1];
-      spawnBoss(k, M.dur <= 180 ? (k === 'magnat' ? 0.85 : 0.6) : t < 200 ? 0.9 : 1 + (t - 200) / 260); G.bi++;
+      spawnBoss(k, M.dur <= 180 ? (k === 'magnat' ? 1 : 0.75) : t < 200 ? 1.05 : 1.15 + (t - 200) / 240); G.bi++;
     }
   } else if (t >= (G.bi + 1) * 90) {
     const cyc = ['bardelune', 'lezard', 'zemoir', 'retaillo', 'lapeine', 'magnat'];
@@ -652,6 +707,7 @@ function step(dt) {
     const a = rnd(0, TAU), d = rnd(220, 320);
     G.pickups.push({ x: P.x + Math.cos(a) * d, y: P.y + Math.sin(a) * d, k: 'carte', v: 0, mag: false, sp: 0, life: CARD_LIFE });
   }
+  if (G.allyAt && t >= G.allyAt) { G.allyAt = 0; summonAlly(); }
   updateAllies(dt);
 
   // Armes
@@ -723,6 +779,15 @@ function step(dt) {
   for (const p of G.parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 400 * dt; }
   G.parts = G.parts.filter(p => p.t > 0);
   for (const x of G.texts) { x.t -= dt; x.y -= 32 * dt; }
+  for (const b of G.bubbles) b.t -= dt;
+  G.bubbles = G.bubbles.filter(b => b.t > 0 && !b.ent.dead && (!b.ent.slot && b.ent.slot !== 0 || G.allies.includes(b.ent)));
+  for (const e of G.enemies) if (e.d.boss && !e.dead && (e.quip -= dt) <= 0) { e.quip = rnd(6, 10); say(e, pick(QUIPS[e.type].say), 2.4); }
+  if ((G.nextQuip -= dt) <= 0) {
+    G.nextQuip = rnd(3, 6);
+    const hw = VW / ZOOM / 2 - 40, hh = VH / ZOOM / 2 - 60;
+    const vis = G.enemies.filter(e => !e.d.boss && !e.dead && Math.abs(e.x - P.x) < hw && Math.abs(e.y - P.y) < hh && Math.hypot(e.x - P.x, e.y - P.y) > 90);
+    if (vis.length) { const e = pick(vis); say(e, pick(QUIPS[e.type]), 1.8); }
+  }
   G.texts = G.texts.filter(x => x.t > 0);
   for (const f of G.fx) f.t -= dt;
   G.fx = G.fx.filter(f => f.t > 0);
@@ -977,6 +1042,17 @@ function render() {
     ctx.drawImage(f.img, -f.img.width / 2, -f.img.height / 2); ctx.restore();
   }
   for (const p of G.parts) { ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.s, p.s); }
+  ctx.font = '7px "Press Start 2P"'; ctx.textAlign = 'center';
+  for (const b of G.bubbles) {
+    const ent = b.ent, h = ent === P ? 80 : ent.h || (ent.img && ent.img.height) || 50, bx = ent.x, by = ent.y - h / 2 - (ent === P ? G.lift : 0) - 14;
+    const w = ctx.measureText(b.s).width + 12, a = clamp(b.t / b.T * 4, 0, 1);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#140c1c'; ctx.fillRect(bx - w / 2 - 2, by - 14, w + 4, 18);
+    ctx.fillStyle = ent === P ? '#ffc93c' : ent.d && ent.d.boss ? '#fff6e9' : '#e9dcff'; ctx.fillRect(bx - w / 2, by - 12, w, 14);
+    ctx.beginPath(); ctx.moveTo(bx - 4, by + 2); ctx.lineTo(bx + 4, by + 2); ctx.lineTo(bx, by + 8); ctx.fill();
+    ctx.fillStyle = '#140c1c'; ctx.fillText(b.s, bx, by - 2);
+  }
+  ctx.globalAlpha = 1;
   for (const x of G.texts) {
     ctx.globalAlpha = clamp(x.t / x.T * 2, 0, 1);
     ctx.font = `${x.size}px "Press Start 2P"`;
