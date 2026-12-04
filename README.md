@@ -15,7 +15,7 @@ python -m http.server 8427
 - **Mobile** : glisser le doigt n'importe où (joystick flottant).
 - **Ordinateur** : ZQSD / WASD / flèches. `P` ou `Échap` pour la pause, `1` `2` `3` pour choisir une amélioration.
 
-Trois modes : Meeting éclair (3 min), Campagne complète (10 min), Mandat infini.
+Trois modes : Meeting (1 min 30, victoire en tenant jusqu'au bout), Campagne (3 min, il faut abattre le Magnat), Présidentielle (sans fin, impossible à gagner pour l'instant).
 
 ## Fichiers
 
@@ -56,7 +56,7 @@ Limite connue : l'habileté du bot change peu le résultat. Le bot esquive avec 
 - +10 points par seconde tenue.
 - Ferveur : ×0,5 tous les 40 dégagés sans être touché, jusqu'à ×4 ; retombe à ×1 au premier coup reçu.
 - Victoire en campagne : +5 000 et +20 par PV restant.
-- Pas de plafond en Mandat infini. Les 5 meilleurs scores de chaque mode sont gardés sur l'appareil.
+- Pas de plafond en Présidentielle. Les 5 meilleurs scores de chaque mode sont gardés sur l'appareil.
 
 ## Classement en ligne
 

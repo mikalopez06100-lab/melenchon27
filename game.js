@@ -61,6 +61,7 @@ const spr = (id, s, m = 'normal') => SPR[id + s + m] || (SPR[id + s + m] = drawS
 // ───────── Sauvegarde ─────────
 const SAVE_KEY = 'm27-save-v1';
 function freshSave() { return { voix: 0, up: { speed: 0, magnet: 0, vital: 0, dmg: 0 }, best: {}, top: {}, seen: {}, mute: false, wins: 0 }; }
+const MODES_V = 2;
 const save = (() => {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -68,6 +69,7 @@ const save = (() => {
   } catch (e) {}
   return freshSave();
 })();
+if ((save.modesV || 1) < MODES_V) { for (const m of ['eclair', 'campagne']) { delete save.best[m]; delete save.top[m]; } save.modesV = MODES_V; }
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 
 // ───────── Son (synthèse WebAudio) ─────────
@@ -300,11 +302,14 @@ function stageAt(x, y) {
 const stageReady = st => (G.stageCd[st.k] || 0) <= G.time;
 
 const MODES = {
-  // Meeting éclair : La Peine + deux boss tirés au sort parmi les autres, puis le Magnat (voir bossPlan).
-  eclair: { name: 'Meeting éclair', dur: 180, bosses: [[30, 'glucks'], [60, '?'], [105, '?'], [145, '?'], [180, 'magnat']] },
-  campagne: { name: 'Campagne complète', dur: 600, bosses: [[40, 'glucks'], [75, 'bardelune'], [150, 'lezard'], [225, 'zemoir'], [300, 'retaillo'], [375, 'lapeine'], [450, 'lezard'], [525, 'retaillo'], [600, 'magnat']] },
-  infini: { name: 'Mandat infini', dur: 0, bosses: null },
+  // Meeting : partie express, on tient 1:30 et c'est gagné (Glucksmou + un boss tiré au sort).
+  eclair: { name: 'Meeting', dur: 90, timeWin: true, bosses: [[20, 'glucks'], [50, '?']] },
+  // Campagne : 3 min, La Peine + deux boss tirés au sort, puis le Magnat à abattre (voir bossPlan).
+  campagne: { name: 'Campagne', dur: 180, bosses: [[25, 'glucks'], [55, '?'], [95, '?'], [135, '?'], [180, 'magnat']] },
+  // Présidentielle : sans fin, et pas de victoire possible… pour l'instant.
+  infini: { name: 'Présidentielle', dur: 0, bosses: null },
 };
+let CAMP_BOSS = 1.1, CAMP_MAGNAT = 1.35, CAMP_SPAWN = 1.3;
 const xpNext = l => Math.round(2 + l * 2.5 + Math.pow(l, 1.5));
 
 // ───────── État ─────────
@@ -314,9 +319,8 @@ const MINI_BOSSES = ['bardelune', 'zemoir', 'retaillo', 'lezard'];
 function bossPlan(mode) {
   const M = MODES[mode];
   if (!M.bosses) return null;
-  if (mode !== 'eclair') return M.bosses.map(b => [...b]);
-  const pool = MINI_BOSSES.slice().sort(() => Math.random() - 0.5).slice(0, 2);
-  const minis = [...pool, 'lapeine'].sort(() => Math.random() - 0.5);
+  const pool = MINI_BOSSES.slice().sort(() => Math.random() - 0.5);
+  const minis = mode === 'eclair' ? pool : [...pool.slice(0, 2), 'lapeine'].sort(() => Math.random() - 0.5);
   let j = 0;
   return M.bosses.map(([t, k]) => [t, k === '?' ? minis[j++] : k]);
 }
@@ -382,7 +386,7 @@ function edgePos(extra = 60) {
 }
 function makeEnemy(type, x, y, hpMul = 1) {
   const d = ENEMIES[type], img = spr(type, d.scale);
-  const e = { type, d, x, y, hp: d.hp * hpMul, max: d.hp * hpMul, kx: 0, ky: 0, flash: 0, slow: 0, hcd: 0, ai: rnd(1.5, 2.5), dash: 0, dm: d.boss ? 1 : 1 + G.time / (G.mode === 'campagne' ? 115 : 150), sm: MODES[G.mode].dur ? 1 : 1 + Math.max(0, G.time - 300) / 600, img, w: img.width, h: img.height, dead: false };
+  const e = { type, d, x, y, hp: d.hp * hpMul, max: d.hp * hpMul, kx: 0, ky: 0, flash: 0, slow: 0, hcd: 0, ai: rnd(1.5, 2.5), dash: 0, dm: d.boss ? 1 : 1 + G.time / (G.mode === 'campagne' ? 85 : 150), sm: MODES[G.mode].dur ? 1 : 1 + Math.max(0, G.time - 300) / 600, img, w: img.width, h: img.height, dead: false };
   G.enemies.push(e);
   save.seen[type] = 1;
   return e;
@@ -676,11 +680,12 @@ function step(dt) {
 
   // Boss
   if (G.bosses) {
-    // Boss plus légers en Meeting éclair (trois boss en 2 min 30) et en début de campagne, plus costauds ensuite.
+    // Boss légers au Meeting, costauds en Campagne (de plus en plus au fil des 3 min).
     while (G.bi < G.bosses.length && t >= G.bosses[G.bi][0]) {
       const k = G.bosses[G.bi][1];
-      spawnBoss(k, M.dur <= 180 ? (k === 'magnat' ? 1 : 0.75) : t < 200 ? 1.05 : 1.15 + (t - 200) / 240); G.bi++;
+      spawnBoss(k, G.mode === 'eclair' ? 0.55 : k === 'magnat' ? CAMP_MAGNAT : CAMP_BOSS + t / 300); G.bi++;
     }
+    if (M.timeWin && t >= M.dur && !G.winAt) { G.winAt = t + 1.2; banner('MEETING REUSSI !', 'LA SALLE EST CONQUISE'); }
   } else if (t >= (G.bi + 1) * 90) {
     const cyc = ['glucks', 'bardelune', 'lezard', 'zemoir', 'retaillo', 'lapeine', 'magnat'];
     spawnBoss(cyc[G.bi % cyc.length], 1 + Math.floor(G.bi / cyc.length) * 0.8 + G.bi * 0.08); G.bi++;
@@ -689,7 +694,7 @@ function step(dt) {
   // En Mandat infini, la difficulté s'emballe après 5 minutes.
   const hard = G.mode === 'campagne';
   const hpMul = (1 + t / 170) * (hard ? 1 + t / 900 : 1) + (M.dur ? 0 : Math.pow(Math.max(0, t - 300) / 200, 2));
-  G.spawnAcc += dt * Math.min(0.7 + t / 22, hard ? 18 : M.dur ? 15 : 18);
+  G.spawnAcc += dt * Math.min(0.7 + t / 22, hard ? 18 : M.dur ? 15 : 18) * (hard ? CAMP_SPAWN : G.mode === 'eclair' ? 0.8 : 1);
   const cap = M.dur ? 380 : Math.min(620, 380 + Math.max(0, t - 300) / 2);
   while (G.spawnAcc >= 1) { G.spawnAcc--; if (G.enemies.length < cap) spawnMob(t, hpMul); }
   if (t >= G.nextWave) { G.nextWave += 35; ring('troll', 18 + Math.floor(t / 35) * 3, hpMul); }
@@ -932,7 +937,7 @@ function applyChoice(o) {
 
 // ───────── Fin de partie ─────────
 function grade(win, t) {
-  if (win) return 'PRESIDENT DE LA 6E REPUBLIQUE';
+  if (win) return G.mode === 'eclair' ? 'STAR DU MEETING' : 'PRESIDENT DE LA 6E REPUBLIQUE';
   if (t >= 300) return 'INSOUMIS D\'HONNEUR';
   if (t >= 150) return 'TRIBUN DE MEETING';
   if (t >= 60) return 'ORATEUR DE PREAU';
@@ -955,8 +960,9 @@ function endGame(win) {
   if (win) save.wins++;
   persist();
   sfx(win ? 'win' : 'lose'); vibrate(win ? [60, 40, 60, 40, 120] : 200);
-  $('#endTitle').textContent = win ? 'VICTOIRE !' : G.mode === 'infini' ? 'FIN DU MANDAT' : 'FIN DE CAMPAGNE';
-  $('#endSub').textContent = win ? 'Le Magnat est zappé. La 6e République est proclamée.' : 'Jean-Luc est à court d’arguments… pour cette fois.';
+  $('#endTitle').textContent = win ? 'VICTOIRE !' : G.mode === 'infini' ? 'ELIMINE AU 1ER TOUR' : G.mode === 'eclair' ? 'MEETING ECOURTE' : 'FIN DE CAMPAGNE';
+  $('#endSub').textContent = win ? (G.mode === 'eclair' ? 'La salle est conquise. Prochaine étape : la Campagne.' : 'Le Magnat est zappé. La 6e République est proclamée.')
+    : G.mode === 'infini' ? 'La Présidentielle ne se gagne pas encore… mais combien de temps tiendras-tu ?' : 'Jean-Luc est à court d’arguments… pour cette fois.';
   $('#endGrade').textContent = grade(win, G.time);
   $('#endScore').innerHTML = `<b>${fmtPts(score)}</b> PTS${rank === 0 && top.length > 1 ? '<em>NOUVEAU RECORD !</em>' : ''}`;
   $('#endTop').innerHTML = top.map((r, i) => `<li class="${r === entry ? 'me' : ''}"><span>${i + 1}.</span><b>${fmtPts(r.s)}</b><span>${esc((r.n || '—').toUpperCase().slice(0, 9))}</span><span>${fmt(r.t)}</span></li>`).join('');
