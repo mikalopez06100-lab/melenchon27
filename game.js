@@ -281,6 +281,8 @@ const ALLIES = {
   boyart: { name: 'Louis Boyart', role: 'Le Benjamin : fonce dans le tas.', cry: 'ON LACHE RIEN !', say: ['EN DIRECT SUR MON STREAM !', 'LA JEUNESSE EST LA !', 'CHAUD DEVANT !', 'J ARRIVE !'] },
   hassane: { name: 'Rima Hassane', role: 'L’Eurodéputée : des threads interminables qui transpercent tout, de très loin.', cry: 'EN DIRECT DE STRASBOURG !', say: ['THREAD 1/47', 'JE SERAI SUR TOUS LES PLATEAUX', 'AU PARLEMENT EUROPEEN !', 'ON NE ME FERA PAS TAIRE', 'ABONNEZ-VOUS A MON THREAD'] },
   coquerelle: { name: 'Éric Coquerelle', role: 'Le Grand Argentier : redistribue des PV à Jean-Luc et taxe les opposants autour.', cry: 'ON VA TAXER !', say: ['TAXONS LES SUPERPROFITS !', 'MOI, J AI LU LE BUDGET', 'COMMISSION DES FINANCES !', 'ARTICLE 40 MON OEIL', 'REDISTRIBUTION !'] },
+  guettee: { name: 'Clémence Guettée', role: 'La Planificatrice : trois exemplaires du programme tournent autour de Jean-Luc et cognent tout ce qui approche.', cry: 'TOUT EST PLANIFIE !', say: ['C EST DANS LE PROGRAMME', 'PLANIFICATION ECOLOGIQUE !', 'PAGE 47, ALINEA 3', 'J AI LE CHIFFRAGE', 'VICE-PRESIDENTE, MERCI'] },
+  carotte: { name: 'Aymeric Carotte', role: 'L’Antispéciste : lance des carottes bio dans toutes les directions.', cry: 'LIBEREZ LES CAROTTES !', say: ['100 % VEGETAL !', 'PENSEZ AUX ANIMAUX !', 'ARRETEZ LA CORRIDA !', 'MANGEZ DES LEGUMES !', 'MEME LES TROLLS ONT DES DROITS'] },
   chicoree: { name: 'Sophia Chicorée', role: 'La Communicante : ses éléments de langage ralentissent tous les opposants autour.', cry: 'ELEMENTS DE LANGAGE !', say: ['ON RESTE SUR LE MESSAGE', 'PLAN MEDIA ACTIVE', 'J AI LA VIDEO', 'CA VA FAIRE LE BUZZ', 'PAS DE COMMENTAIRE'] },
 };
 const ALLY_DUR = 22, CARD_EVERY = 30, CARD_LIFE = 18;
@@ -574,8 +576,23 @@ function updateAllies(dt) {
     }
     // La Communicante ralentit en continu tout ce qui l'approche.
     if (a.type === 'chicoree') query(a.x, a.y, 190, e => { if (!e.dead && Math.hypot(e.x - a.x, e.y - a.y) < 190) e.slow = Math.max(e.slow, e.d.boss ? 0.2 : 0.45); });
+    // La Planificatrice : trois programmes en orbite autour de Jean-Luc.
+    if (a.type === 'guettee') {
+      a.orb = (a.orb || 0) + dt * 3.2; a.tick = (a.tick || 0) - dt;
+      if (a.tick <= 0) {
+        a.tick = 0.25;
+        for (let i = 0; i < 3; i++) {
+          const ox = P.x + Math.cos(a.orb + i * TAU / 3) * 85, oy = P.y + Math.sin(a.orb + i * TAU / 3) * 85;
+          query(ox, oy, 30, e => { if (!e.dead && Math.hypot(e.x - ox, e.y - oy) < 24 + e.d.r * 0.5) hurt(e, 7 * pw, (e.x - P.x) * 0.6, (e.y - P.y) * 0.6); });
+        }
+      }
+    }
     if (a.cd > 0) continue;
-    if (a.type === 'hassane') {
+    if (a.type === 'carotte') {
+      a.cd = 1.6;
+      const off = Math.random() * TAU;
+      for (let i = 0; i < 8; i++) { const ang = off + i * TAU / 8; G.shots.push({ k: 'carotte', ally: true, x: a.x, y: a.y - 6, vx: Math.cos(ang) * 380, vy: Math.sin(ang) * 380, rot: ang, life: 0.75, dmg: 11 * pw, pierce: 1, hit: new Set() }); }
+    } else if (a.type === 'hassane') {
       const tgt = nearBoss(700) || nearest(a.x, a.y, 650);
       a.cd = 0.9;
       if (tgt) {
@@ -1079,13 +1096,22 @@ function render() {
     ctx.fillStyle = '#000'; ctx.fillRect(a.x - 16, a.y + a.img.height / 2 + 2, 32, 4);
     ctx.fillStyle = '#22e3ff'; ctx.fillRect(a.x - 15, a.y + a.img.height / 2 + 3, 30 * a.t / ALLY_DUR, 2);
   }
+  // Programmes en orbite de la Planificatrice
+  for (const a of G.allies) if (a.type === 'guettee' && a.orb != null) for (let i = 0; i < 3; i++) {
+    const ox = P.x + Math.cos(a.orb + i * TAU / 3) * 85, oy = P.y + Math.sin(a.orb + i * TAU / 3) * 85;
+    ctx.fillStyle = '#140c1c'; ctx.fillRect(ox - 10, oy - 13, 20, 26);
+    ctx.fillStyle = '#2f7a4a'; ctx.fillRect(ox - 8, oy - 11, 16, 22);
+    ctx.fillStyle = '#f4f4fa'; ctx.fillRect(ox - 5, oy - 7, 10, 2); ctx.fillRect(ox - 5, oy - 3, 10, 2); ctx.fillRect(ox - 5, oy + 1, 7, 2);
+    ctx.fillStyle = '#ff2d3b'; ctx.fillRect(ox - 5, oy + 6, 4, 3);
+  }
   // Hologrammes
   const hol = spr('jlm', 1, 'holo');
   for (const [x, y] of G.holoPos) ctx.drawImage(hol, x - hol.width / 2, y - hol.height / 2);
   // Projectiles
   ctx.textAlign = 'center';
   for (const s of G.shots) {
-    if (s.k === 'thread') { ctx.font = '9px "Press Start 2P"'; const w = s.txt.length * 9 + 6; ctx.fillStyle = '#22e3ff'; ctx.fillRect(s.x - w / 2, s.y - 9, w, 14); ctx.fillStyle = '#140c1c'; ctx.fillText(s.txt, s.x, s.y + 2); }
+    if (s.k === 'carotte') { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.fillStyle = '#140c1c'; ctx.fillRect(-9, -4, 18, 8); ctx.fillStyle = '#ff8a1f'; ctx.fillRect(-7, -3, 14, 6); ctx.fillStyle = '#d96a10'; ctx.fillRect(-2, -3, 2, 6); ctx.fillStyle = '#3fae4a'; ctx.fillRect(-12, -4, 5, 3); ctx.fillRect(-12, 1, 5, 3); ctx.restore(); }
+    else if (s.k === 'thread') { ctx.font = '9px "Press Start 2P"'; const w = s.txt.length * 9 + 6; ctx.fillStyle = '#22e3ff'; ctx.fillRect(s.x - w / 2, s.y - 9, w, 14); ctx.fillStyle = '#140c1c'; ctx.fillText(s.txt, s.x, s.y + 2); }
     else if (s.k === 'verbe') { ctx.font = '16px "Press Start 2P"'; ctx.fillStyle = s.ally ? '#7d3cff' : '#ff2d3b'; ctx.fillText('!', s.x + 2, s.y + 8); ctx.fillStyle = s.ally ? '#22e3ff' : '#ffc93c'; ctx.fillText('!', s.x, s.y + 6); }
     else { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.fillStyle = '#fff6e9'; ctx.fillRect(-9, -6, 18, 12); ctx.fillStyle = '#ff2d3b'; ctx.fillRect(-6, -3, 12, 2); ctx.fillRect(-6, 1, 8, 2); ctx.restore(); }
   }
