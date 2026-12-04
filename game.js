@@ -485,7 +485,45 @@ function step(dt) {
 function gainXP(v) {
   G.voix += v; P.xp += v; sfx('pick');
   while (P.xp >= P.next) { P.xp -= P.next; P.lvl++; P.next = xpNext(P.lvl); G.pending++; }
-  if (G.pending && !G.modal && !G.over) openLevelUp();
+  if (G.pending && !G.modal && !G.over) processLevels();
+}
+
+// Le jeu ne s'arrête que pour choisir une nouveauté (arme ou passif), à des paliers espacés.
+// Les autres niveaux améliorent automatiquement ce qu'on possède déjà, sans pause.
+const PICK_LEVELS = [2, 4, 7, 10, 14, 18, 23, 29, 36];
+function novelties() {
+  const wk = Object.keys(P.weapons), pk = Object.keys(P.passives);
+  const w = wk.length < 4 ? Object.keys(WEAPONS).filter(id => !P.weapons[id]).map(id => ({ t: 'w', id, L: 1 })) : [];
+  const p = pk.length < 4 ? Object.keys(PASSIVES).filter(id => !P.passives[id]).map(id => ({ t: 'p', id, L: 1 })) : [];
+  // Au premier choix, deux armes au moins : le Verbe seul ne suffit pas.
+  const sh = a => a.sort(() => Math.random() - 0.5);
+  if (wk.length === 1) return [...sh(w).slice(0, 2), ...sh([...w.slice(2), ...p]).slice(0, 1)];
+  return sh([...w, ...p]);
+}
+function processLevels() {
+  while (G.pending > 0) {
+    const lvl = P.lvl - G.pending + 1;
+    const due = PICK_LEVELS.includes(lvl) || (lvl > 36 && lvl % 8 === 0);
+    if (due && novelties().length) { openLevelUp(true); return; }
+    G.pending--;
+    autoUpgrade();
+  }
+}
+function autoUpgrade() {
+  const pool = [];
+  for (const [id, L] of Object.entries(P.weapons)) if (L < 6) pool.push({ t: 'w', id, L: L + 1, w: 3 });
+  for (const [id, L] of Object.entries(P.passives)) if (L < 5) pool.push({ t: 'p', id, L: L + 1, w: 2 });
+  let txt;
+  if (pool.length) {
+    let r = Math.random() * pool.reduce((s, o) => s + o.w, 0), i = 0;
+    for (; i < pool.length - 1; i++) { r -= pool[i].w; if (r <= 0) break; }
+    const o = pool[i];
+    if (o.t === 'w') P.weapons[o.id] = o.L; else { P.passives[o.id] = o.L; if (o.id === 'colmao') P.hp += 25; }
+    txt = `${noAcc((o.t === 'w' ? WEAPONS : PASSIVES)[o.id].name).toUpperCase()} N.${o.L}`;
+  } else { P.hp += 30; txt = '+30 PV'; }
+  G.S = stats(); P.hp = Math.min(P.hp, G.S.maxHp);
+  addText(P.x, P.y - 52, txt, '#ffc93c', 1.4, 9);
+  renderSlots(); sfx('level');
 }
 
 // ───────── Montée de niveau ─────────
@@ -504,9 +542,9 @@ function choices() {
   if (!out.length) out.push({ t: 'heal' }, { t: 'voix' });
   return out;
 }
-function openLevelUp() {
+function openLevelUp(onlyNew = false) {
   G.modal = 'level'; sfx('level'); vibrate([20, 30, 20]);
-  G.opts = choices();
+  G.opts = onlyNew ? novelties().slice(0, 3) : choices();
   const box = $('#cards'); box.innerHTML = '';
   G.opts.forEach((o, i) => {
     let ico, name, tag, desc;
@@ -531,7 +569,7 @@ function applyChoice(o) {
   G.S = stats(); P.hp = Math.min(P.hp, G.S.maxHp);
   G.pending--; G.modal = null; $('#levelup').hidden = true;
   renderSlots(); sfx('buy');
-  if (G.pending > 0) openLevelUp();
+  if (G.pending > 0) processLevels();
 }
 
 // ───────── Fin de partie ─────────

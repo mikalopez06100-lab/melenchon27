@@ -10,14 +10,14 @@ window.botRun = function (mode, maxT = 900, skill = 0.5, picks = 'smart') {
   const M = M27; M.startGame(mode);
   const dt = 1 / 30, hpLog = [], bossT = new Map();
   const react = Math.round(3 + (1 - skill) * 12), noise = (5 + (1 - skill) * 45) * Math.PI / 180;
-  let dir = [0, 0];
+  let dir = [0, 0], pauses = 0;
   const rank = o => o.t === 'w' ? (o.L > 1 ? 3 : 2) + o.L / 10 : o.t === 'p' ? 1 + o.L / 10 : 0;
   for (let i = 0; i < maxT * 30; i++) {
     if (M.G.modal === 'level') {
       const o = [...document.querySelectorAll('#cards .opt')];
       let k = Math.floor(Math.random() * o.length);
       if (picks === 'smart') k = M.G.opts.reduce((b, x, j, a) => rank(x) > rank(a[b]) ? j : b, 0);
-      o[k].click();
+      o[k].click(); pauses++;
     }
     if (M.G.over) break;
     const P = M.P, G = M.G;
@@ -42,7 +42,7 @@ window.botRun = function (mode, maxT = 900, skill = 0.5, picks = 'smart') {
   const G = M.G;
   return {
     mode, t: Math.round(G.time), win: G.over && document.querySelector('#endTitle').textContent === 'VICTOIRE !',
-    lvl: M.P.lvl, kills: G.kills, hp: hpLog.join(' '),
+    lvl: M.P.lvl, pauses, kills: G.kills, hp: hpLog.join(' '),
     boss: [...bossT].map(([e, v]) => `${e.type}:${v[0]}-${e.dead ? v[1] : '…'}`).join(' '),
     arms: Object.entries(M.P.weapons).map(([k, v]) => k + v).join(','),
   };
@@ -53,5 +53,5 @@ window.botReport = function (mode, n = 4, skill = 0.5, picks = 'smart', maxT = 9
   for (let k = 0; k < n; k++) rows.push(botRun(mode, maxT, skill, picks));
   const w = rows.filter(r => r.win).length;
   return `== ${mode} skill=${skill} picks=${picks} : ${w}/${n} victoires\n` +
-    rows.map(r => `t=${r.t}s win=${r.win} niv=${r.lvl} degages=${r.kills} PV/30s:${r.hp} [${r.arms}] | ${r.boss}`).join('\n');
+    rows.map(r => `t=${r.t}s win=${r.win} niv=${r.lvl} pauses=${r.pauses} degages=${r.kills} PV/30s:${r.hp} [${r.arms}] | ${r.boss}`).join('\n');
 };
