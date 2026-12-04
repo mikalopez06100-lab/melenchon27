@@ -102,7 +102,15 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
 #endTop li{display:grid;grid-template-columns:2.2em 1fr auto auto;gap:14px;padding:5px 8px;color:var(--muted);text-align:left}
 #endTop li b{color:#fff;font-weight:normal}
 #endTop li.me{background:var(--aub);color:var(--or)}
-#lbSendBox{margin:0 0 12px}
+#lbSendBox{margin:0 0 12px;padding:12px;border:2px solid var(--or);background:rgba(255,201,60,.08)}
+#lbSendBox .lbl{font-size:9px;color:var(--or);margin-bottom:8px;line-height:1.5}
+#lbSendBox .big{margin-bottom:0}
+#lbMsg a,#lbNameMsg a{color:var(--cyan)}
+#lbName{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+#lbName span{font-size:8px;color:var(--or);white-space:nowrap}
+#lbName input{flex:1;min-width:0;font-family:'Press Start 2P';font-size:11px;padding:9px;background:#000;color:#fff;border:2px solid var(--cyan);text-transform:uppercase;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#lbName button{font-size:10px;padding:10px 12px;border:2px solid var(--or);color:var(--or)}
+#lbNameMsg{font-size:16px;color:var(--muted);min-height:1.1em;margin-bottom:8px}
 #pseudo{width:100%;font-family:'Press Start 2P';font-size:13px;padding:12px;margin-bottom:8px;background:#000;color:#fff;border:2px solid var(--cyan);text-align:center;text-transform:uppercase;user-select:text;-webkit-user-select:text;touch-action:manipulation}
 #lbMsg{font-size:17px;color:var(--or);min-height:1.2em}
 #bSend:disabled{opacity:.6}
@@ -205,14 +213,17 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
     <p class="sub" id="endSub"></p>
     <div id="endGrade"></div>
     <div id="endScore"></div>
+    <div id="lbSendBox">
+      <div id="nameAsk">
+        <p class="px lbl">ÉCRIS TON NOM POUR LE CLASSEMENT</p>
+        <input id="pseudo" maxlength="16" placeholder="TON NOM" autocomplete="nickname" autocapitalize="characters" enterkeyhint="send">
+        <button class="big hot" id="bSend">ENVOYER MON SCORE</button>
+      </div>
+      <p id="lbMsg"></p>
+    </div>
     <ul id="endStats"></ul>
     <p class="px" style="font-size:8px;color:var(--muted);margin:6px 0">TES MEILLEURS SCORES</p>
     <ol id="endTop"></ol>
-    <div id="lbSendBox">
-      <input id="pseudo" maxlength="16" placeholder="TON PSEUDO" autocomplete="nickname" autocapitalize="characters" enterkeyhint="send">
-      <button class="big" id="bSend">ENVOYER AU CLASSEMENT</button>
-      <p id="lbMsg"></p>
-    </div>
     <button class="big hot" id="bAgain">REJOUER</button>
     <button class="big" id="bMenu">MENU</button>
   </div>
@@ -233,7 +244,9 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
 <section class="screen" id="lb" hidden>
   <div class="panel">
     <h2>CLASSEMENT</h2>
-    <p class="sub">Le meilleur score de chaque pseudo, tous joueurs confondus.</p>
+    <p class="sub">Le meilleur score de chaque joueur.</p>
+    <div id="lbName"><span class="px">TON NOM</span><input id="pseudo2" maxlength="16" placeholder="TON NOM" autocomplete="nickname" autocapitalize="characters" enterkeyhint="done"><button id="bName">OK</button></div>
+    <p id="lbNameMsg"></p>
     <div id="lbTabs"><button data-lb="infini">INFINI</button><button data-lb="campagne">CAMPAGNE</button><button data-lb="eclair">ECLAIR</button></div>
     <ol id="lbList"></ol>
     <button class="big back">RETOUR</button>

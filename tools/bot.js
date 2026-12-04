@@ -6,6 +6,7 @@
 // `picks` : 'smart' (monte d'abord ses armes, comme un joueur attentif) ou 'random'.
 // Attention : chaque partie simulée écrit la sauvegarde (voix, records) du navigateur.
 
+window.__bot = true;
 window.botRun = function (mode, maxT = 900, skill = 0.5, picks = 'smart') {
   const M = M27; M.startGame(mode);
   const dt = 1 / 30, hpLog = [], bossT = new Map();

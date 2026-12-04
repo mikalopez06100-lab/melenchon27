@@ -148,25 +148,49 @@ async function lbCall(fn, body) {
 }
 const PSEUDO_RE = /^[A-Za-z0-9ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜàâäçéèêëîïôöùûü _.-]{2,16}$/;
 let lastRun = null;
+const NAME_HELP = 'Nom de 2 à 16 caractères : lettres, chiffres, espace, . _ -';
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// Fin de partie : sans nom enregistré, on le demande ; avec un nom, le score part tout seul.
+function prepareSend() {
+  const box = $('#lbSendBox'), ask = $('#nameAsk'), msg = $('#lbMsg');
+  box.hidden = !lastRun || lastRun.score <= 0;
+  $('#pseudo').value = save.pseudo || '';
+  $('#bSend').disabled = false;
+  msg.textContent = '';
+  if (box.hidden) return;
+  if (save.pseudo && !window.__bot) { ask.hidden = true; sendScore(); }
+  else ask.hidden = false;
+}
 async function sendScore() {
-  const inp = $('#pseudo'), msg = $('#lbMsg'), btn = $('#bSend');
-  const pseudo = inp.value.trim();
-  if (!PSEUDO_RE.test(pseudo)) { msg.textContent = 'Pseudo de 2 à 16 caractères (lettres, chiffres, espace, . _ -).'; return; }
+  const msg = $('#lbMsg'), btn = $('#bSend'), ask = $('#nameAsk');
+  const pseudo = (ask.hidden ? save.pseudo : $('#pseudo').value).trim();
+  if (!PSEUDO_RE.test(pseudo)) { msg.textContent = NAME_HELP; ask.hidden = false; return; }
+  if (!lastRun || lastRun.sent) return;
   save.pseudo = pseudo; persist();
-  btn.disabled = true; msg.textContent = 'Envoi…';
+  btn.disabled = true; msg.textContent = `Envoi au classement sous le nom ${pseudo.toUpperCase()}…`;
   try {
     const rank = await lbCall('m27_submit', { p_pseudo: pseudo, p_mode: lastRun.mode, p_score: lastRun.score, p_duree: Math.max(1, lastRun.t), p_degages: lastRun.k });
-    lastRun.sent = true;
-    msg.innerHTML = `Classé <b>n°${rank}</b> en ${MODES[lastRun.mode].name}.`;
-    btn.textContent = 'ENVOYÉ';
+    lastRun.sent = true; ask.hidden = true;
+    if (!lastRun.entry.n) { lastRun.entry.n = pseudo; persist(); const li = $('#endTop li.me span:nth-child(3)'); if (li) li.textContent = pseudo.toUpperCase().slice(0, 9); }
+    msg.innerHTML = `<b>${esc(pseudo.toUpperCase())}</b> est <b>n°${rank}</b> du classement ${esc(MODES[lastRun.mode].name)}. <a href="#" id="chgName">Changer de nom</a>`;
+    $('#chgName').onclick = ev => { ev.preventDefault(); showLeaderboard(lastRun.mode); };
   } catch (err) {
-    btn.disabled = false;
-    msg.textContent = /trop/.test(err.message) ? 'Trop d’envois, réessaie dans une minute.' : navigator.onLine ? 'Envoi refusé : ' + err.message : 'Pas de connexion : réessaie plus tard.';
+    btn.disabled = false; ask.hidden = false;
+    msg.textContent = /trop/.test(err.message) ? 'Trop d’envois, réessaie dans une minute.' : navigator.onLine ? 'Envoi refusé : ' + err.message : 'Pas de connexion : le score n’est pas parti.';
   }
 }
+function setName() {
+  const v = $('#pseudo2').value.trim(), m = $('#lbNameMsg');
+  if (!PSEUDO_RE.test(v)) { m.textContent = NAME_HELP; return; }
+  save.pseudo = v; persist();
+  m.textContent = `Enregistré : tes prochains scores partiront sous le nom ${v.toUpperCase()}.`;
+  showLeaderboard(lbMode, true);
+}
 let lbMode = 'infini';
-async function showLeaderboard(mode = lbMode) {
+async function showLeaderboard(mode = lbMode, keepMsg = false) {
   lbMode = mode; hideAll(); $('#lb').hidden = false;
+  $('#pseudo2').value = save.pseudo || '';
+  if (!keepMsg) $('#lbNameMsg').textContent = save.pseudo ? '' : 'Choisis ton nom : tes scores partiront tout seuls au classement.';
   document.querySelectorAll('#lbTabs button').forEach(b => b.classList.toggle('on', b.dataset.lb === mode));
   const box = $('#lbList'); box.innerHTML = '<li class="info">Chargement…</li>';
   try {
@@ -814,13 +838,10 @@ function endGame(win) {
   if (G.time > (save.best[G.mode] || 0)) save.best[G.mode] = Math.floor(G.time);
   save.top = save.top || {};
   const top = save.top[G.mode] = save.top[G.mode] || [];
-  const entry = { s: score, t: Math.floor(G.time), k: G.kills, d: new Date().toISOString().slice(0, 10) };
+  const entry = { s: score, t: Math.floor(G.time), k: G.kills, d: new Date().toISOString().slice(0, 10), n: save.pseudo || '' };
   top.push(entry); top.sort((a, b) => b.s - a.s); top.length = Math.min(top.length, 5);
   const rank = top.indexOf(entry);
-  lastRun = { mode: G.mode, score, t: Math.floor(G.time), k: G.kills, sent: false };
-  $('#lbSendBox').hidden = score <= 0;
-  $('#pseudo').value = save.pseudo || '';
-  $('#bSend').disabled = false; $('#bSend').textContent = 'ENVOYER AU CLASSEMENT'; $('#lbMsg').textContent = '';
+  lastRun = { mode: G.mode, score, t: Math.floor(G.time), k: G.kills, sent: false, entry };
   if (win) save.wins++;
   persist();
   sfx(win ? 'win' : 'lose'); vibrate(win ? [60, 40, 60, 40, 120] : 200);
@@ -828,7 +849,8 @@ function endGame(win) {
   $('#endSub').textContent = win ? 'Le Magnat est zappé. La 6e République est proclamée.' : 'Jean-Luc est à court d’arguments… pour cette fois.';
   $('#endGrade').textContent = grade(win, G.time);
   $('#endScore').innerHTML = `<b>${fmtPts(score)}</b> PTS${rank === 0 && top.length > 1 ? '<em>NOUVEAU RECORD !</em>' : ''}`;
-  $('#endTop').innerHTML = top.map((r, i) => `<li class="${r === entry ? 'me' : ''}"><span>${i + 1}.</span><b>${fmtPts(r.s)}</b><span>${fmt(r.t)}</span><span>${r.d.slice(8, 10)}/${r.d.slice(5, 7)}</span></li>`).join('');
+  $('#endTop').innerHTML = top.map((r, i) => `<li class="${r === entry ? 'me' : ''}"><span>${i + 1}.</span><b>${fmtPts(r.s)}</b><span>${esc((r.n || '—').toUpperCase().slice(0, 9))}</span><span>${fmt(r.t)}</span></li>`).join('');
+  prepareSend();
   $('#endStats').innerHTML = `<li><b>${fmt(G.time)}</b>tenu</li><li><b>${G.kills}</b>dégagés</li><li><b>${P.lvl}</b>niveau</li><li><b>+${gain}</b>voix au QG</li>`;
   $('#levelup').hidden = true; $('#pause').hidden = true;
   $('#end').hidden = false;
@@ -1103,7 +1125,7 @@ function setMute(m) { save.mute = m; persist(); document.querySelectorAll('.mute
 
 // ───────── Entrées ─────────
 addEventListener('keydown', e => {
-  if (e.target instanceof HTMLInputElement) { if (e.key === 'Enter') sendScore(); return; }
+  if (e.target instanceof HTMLInputElement) { if (e.key === 'Enter') (e.target.id === 'pseudo2' ? setName : sendScore)(); return; }
   const k = e.key.toLowerCase(); keys[k] = true;
   if (k === 'escape' || k === 'p') togglePause();
   if (G && G.modal === 'level' && '123'.includes(k)) applyChoice(G.opts[+k - 1]);
@@ -1134,6 +1156,7 @@ $('#bQG').onclick = showQG;
 $('#bCodex').onclick = showCodex;
 $('#bLb').onclick = () => showLeaderboard();
 $('#bSend').onclick = sendScore;
+$('#bName').onclick = setName;
 document.querySelectorAll('#lbTabs button').forEach(b => b.onclick = () => showLeaderboard(b.dataset.lb));
 document.querySelectorAll('.back').forEach(b => b.onclick = showMenu);
 document.querySelectorAll('.muteBtn').forEach(b => b.onclick = () => { audio(); setMute(!save.mute); });
