@@ -118,7 +118,7 @@ const QUIPS = {
   chroniqueur: ['ON NE PEUT PLUS RIEN DIRE !', 'JE DIS CE QUE JE PENSE', 'C EST UN SCANDALE', 'APRES LA PUB', 'QUATRE HEURES D ANTENNE !', 'DEBAT ? QUEL DEBAT ?'],
   bardelune: {
     intro: 'SALUT LES ABONNES !',
-    say: ['ABONNEZ-VOUS !', 'MON PROGRAMME ? BIENTOT.', 'JE REPONDRAI EN STORY', 'UN SELFIE AVANT ?', 'PAS DE QUESTION, QUE DES VUES', 'JE PEUX REFAIRE LA PRISE ?', 'LIKEZ, PARTAGEZ, VOTEZ'],
+    say: ['ABONNEZ-VOUS !', 'MON PROGRAMME ? BIENTOT.', 'QUELLE ENERGIE, HEIN ?', 'JE REPONDRAI EN STORY', 'UN SELFIE AVANT ?', 'PAS DE QUESTION, QUE DES VUES', 'JE PEUX REFAIRE LA PRISE ?', 'LIKEZ, PARTAGEZ, VOTEZ'],
     out: ['Reparti tourner un TikTok.', 'Parti vérifier ses likes.', 'A filmé sa défaite en vertical.', 'Son programme arrive… bientôt.'],
   },
   lapeine: {
@@ -405,7 +405,20 @@ function bossAI(e, dt, ux, uy) {
   if (e.ai > 0) return;
   const hm = 1 + G.time / 150;
   switch (e.type) {
-    case 'bardelune': e.ai = 3.8; e.dash = 0.5; addText(e.x, e.y - e.h / 2 - 8, 'SELFIE !', '#22e3ff', 1, 10); break;
+    case 'bardelune':
+      // Un sprint pour le selfie… puis une pause pour souffler.
+      if (!e.phase) { e.phase = 1; e.ai = 1.1; e.dash = 0.5; addText(e.x, e.y - e.h / 2 - 8, 'SELFIE !', '#22e3ff', 1, 10); }
+      else {
+        e.phase = 0; e.ai = 2.7; e.rest = 1.6;
+        say(e, pick(['OUF... PAUSE.', 'JE SOUFFLE 2 MINUTES', 'ON REFAIT LA PRISE ?']), 1.6);
+        if (Math.random() < 0.6) {
+          const hw = VW / ZOOM / 2 - 40, hh = VH / ZOOM / 2 - 60;
+          const fan = G.enemies.find(c => c.type === 'chroniqueur' && !c.dead && Math.abs(c.x - P.x) < hw && Math.abs(c.y - P.y) < hh);
+          if (fan) say(fan, 'MAIS OU TROUVE-T-IL TOUTE CETTE ENERGIE ?', 2.6);
+          else addText(e.x, e.y - e.h / 2 - 34, 'MAIS OU TROUVE-T-IL TOUTE CETTE ENERGIE ?', '#ff4fa3', 2.4, 8);
+        }
+      }
+      break;
     case 'zemoir':
       e.ai = 2.2;
       for (let i = -2; i <= 2; i++) {
@@ -693,6 +706,7 @@ function step(dt) {
     // Un boss semé hors écran revient vite : on ne peut pas le laisser derrière soi.
     if (e.d.boss && dist > far * 0.55) sp *= 2.6;
     if (e.dash > 0) { e.dash -= dt; sp *= 2.3; }
+    if (e.rest > 0) { e.rest -= dt; sp = 0; }
     if (e.d.nul && dist < 260) sp *= -0.8; // Glucksmou garde ses distances.
     e.x += dx / dist * sp * dt + e.kx * dt; e.y += dy / dist * sp * dt + e.ky * dt;
     e.kx *= dec; e.ky *= dec; e.flash -= dt; e.hcd -= dt;
