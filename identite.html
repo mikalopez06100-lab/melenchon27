@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mélenchon27 — Identité</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Monoton&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{
+  --nuit:#0b0620; --aubergine:#1e0d3a; --violet:#7d3cff; --rouge:#ff2d3b;
+  --rose:#ff4fa3; --cyan:#22e3ff; --or:#ffc93c; --creme:#fff6e9; --muted:#a99bc9;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--nuit);color:var(--creme);font-family:'VT323',monospace;font-size:22px;line-height:1.25}
+canvas{image-rendering:pixelated;display:block}
+.wrap{max-width:1160px;margin:0 auto;padding:0 16px}
+h2{font-family:'Press Start 2P';font-size:15px;color:var(--cyan);letter-spacing:1px;margin:72px 0 8px}
+h2 span{color:var(--muted)}
+.lead{color:var(--muted);max-width:720px;margin-bottom:28px}
+.px{font-family:'Press Start 2P'}
+
+/* ── Écran titre ── */
+.title{position:relative;height:720px;overflow:hidden;
+  background:linear-gradient(#0b0620 0%,#2a0d52 40%,#ff2d6b 60%,#12052a 60%)}
+.title::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px)}
+.sun{position:absolute;left:50%;top:282px;width:300px;height:300px;transform:translateX(-50%);border-radius:50%;
+  background:linear-gradient(var(--or),var(--rouge) 70%);
+  -webkit-mask:repeating-linear-gradient(180deg,#000 0 18px,transparent 18px 24px);
+  mask:linear-gradient(#000 45%,transparent 45%) , repeating-linear-gradient(180deg,#000 0 16px,transparent 16px 22px)}
+.ground{position:absolute;left:0;right:0;top:60%;bottom:0;overflow:hidden;z-index:1;background:#12052a}
+.floor{position:absolute;left:-50%;right:-50%;bottom:-120px;height:440px;transform:perspective(320px) rotateX(62deg);
+  background:
+    repeating-linear-gradient(90deg,var(--rose) 0 2px,transparent 2px 64px),
+    repeating-linear-gradient(0deg,var(--rose) 0 2px,transparent 2px 48px);
+  animation:run 1.2s linear infinite}
+@keyframes run{to{background-position:0 0,0 48px,0 0}}
+.logo{position:absolute;top:44px;left:0;right:0;text-align:center;z-index:3}
+.logo .m{font-family:'Press Start 2P';font-size:clamp(26px,6.4vw,70px);letter-spacing:2px;
+  background:linear-gradient(#fff 0%,#cfe9ff 40%,#4b3f9e 52%,#ffd6f0 60%,#fff 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 0 #1a0838) drop-shadow(0 0 18px rgba(255,79,163,.55))}
+.e{position:relative;display:inline-block}
+.e::before{content:"";position:absolute;left:38%;top:-.32em;width:.34em;height:.16em;background:#fff;transform:skewX(-35deg)}
+.logo .n{font-family:'Monoton';font-size:clamp(70px,15vw,170px);line-height:.9;color:var(--rouge);
+  text-shadow:0 0 6px #fff,0 0 18px var(--rouge),0 0 42px var(--rouge);margin-top:-6px}
+.logo .tag{text-shadow:2px 2px 0 #1a0838,0 0 8px #1a0838;font-family:'Press Start 2P';font-size:clamp(9px,1.5vw,13px);color:var(--or);margin-top:6px;letter-spacing:1px}
+.stage{position:absolute;bottom:40px;left:0;right:0;display:flex;justify-content:center;align-items:flex-end;gap:28px;z-index:2}
+.stage canvas{filter:drop-shadow(0 6px 0 rgba(0,0,0,.45))}
+.bob{animation:bob .8s steps(2) infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.coin{position:absolute;bottom:14px;width:100%;text-align:center;font-family:'Press Start 2P';font-size:12px;z-index:3;
+  animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* ── Grilles ── */
+.grid{display:grid;gap:16px}
+.card{background:var(--aubergine);border:2px solid #34195e;padding:18px;position:relative}
+.card .lbl{font-family:'Press Start 2P';font-size:10px;color:var(--muted);margin-bottom:12px}
+
+.logos{grid-template-columns:2fr 1fr 1fr}
+.mini-logo{display:flex;flex-direction:column;align-items:center;justify-content:center;height:220px;background:#000;position:relative}
+.mini-logo .m{font-family:'Press Start 2P';font-size:26px;color:#fff}
+.mini-logo .n{font-family:'Monoton';font-size:80px;color:var(--rouge);text-shadow:0 0 14px var(--rouge);line-height:1}
+.icon{width:180px;height:180px;border-radius:40px;overflow:hidden;margin:0 auto;position:relative;
+  background:linear-gradient(160deg,var(--violet),#2a0d52 55%,var(--rouge));display:flex;align-items:flex-end;justify-content:center}
+.icon .n{position:absolute;top:10px;right:14px;font-family:'Monoton';font-size:46px;color:#fff;text-shadow:0 0 10px var(--rouge)}
+.mono{display:flex;align-items:center;justify-content:center;height:220px;background:var(--creme);color:var(--nuit)}
+.mono .m{font-family:'Press Start 2P';font-size:16px}
+.mono .e::before{background:var(--nuit)}
+.mono .n{font-family:'Monoton';font-size:56px;color:var(--nuit)}
+
+.palette{grid-template-columns:repeat(8,1fr)}
+.sw{height:120px;display:flex;flex-direction:column;justify-content:flex-end;padding:8px;font-size:17px;border:2px solid #34195e}
+.sw b{font-family:'Press Start 2P';font-size:8px;display:block;margin-bottom:4px}
+
+.type{grid-template-columns:1fr 1fr 1fr}
+.type .sample{font-size:28px;margin:10px 0}
+
+.hero{grid-template-columns:1.3fr 1fr}
+.hero-row{display:flex;gap:26px;align-items:flex-end;flex-wrap:wrap}
+.hero-row figure{text-align:center}
+figcaption{font-size:17px;color:var(--muted);margin-top:6px}
+
+.bestiaire{grid-template-columns:repeat(4,1fr)}
+.foe{display:flex;flex-direction:column}
+.foe .spr{height:190px;display:flex;align-items:flex-end;justify-content:center;
+  background:radial-gradient(circle at 50% 90%,#3a1b6b 0,transparent 60%)}
+.foe .rank{position:absolute;top:10px;right:10px;font-family:'Press Start 2P';font-size:8px;padding:5px 6px}
+.r-essaim{background:#34195e;color:var(--muted)}
+.r-boss{background:var(--rouge);color:#fff}
+.r-mini{background:var(--or);color:var(--nuit)}
+.r-final{background:#fff;color:var(--rouge)}
+.foe h3{font-family:'Press Start 2P';font-size:11px;line-height:1.5;margin:14px 0 6px;color:var(--or)}
+.foe p{font-size:19px;color:var(--creme)}
+.foe .stats{display:flex;gap:10px;font-size:17px;color:var(--muted);margin:6px 0}
+.foe .out{margin-top:auto;padding-top:10px;font-size:18px;color:var(--cyan)}
+.foe .out::before{content:"DEGAGE → ";font-family:'Press Start 2P';font-size:8px;color:var(--rouge)}
+.soon .spr canvas{opacity:.9}
+
+.loot{grid-template-columns:1fr 2fr}
+.loot-row{display:flex;gap:28px;align-items:flex-end}
+.list{columns:2;column-gap:28px;font-size:20px}
+.list li{list-style:none;break-inside:avoid;margin-bottom:10px}
+.list li b{font-family:'Press Start 2P';font-size:10px;color:var(--or);display:block;margin-bottom:3px}
+
+/* ── HUD ── */
+.hud{background:#1a0a33;border:2px solid #34195e;height:420px;position:relative;overflow:hidden;
+  background-image:repeating-linear-gradient(90deg,#24104a 0 2px,transparent 2px 40px),repeating-linear-gradient(0deg,#24104a 0 2px,transparent 2px 40px)}
+.hud .top{position:absolute;top:14px;left:14px;right:14px;font-family:'Press Start 2P';font-size:10px}
+.xp{height:14px;border:2px solid #000;background:#000;margin-bottom:8px;box-shadow:0 0 0 2px var(--or)}
+.xp i{display:block;height:100%;width:62%;background:repeating-linear-gradient(90deg,var(--or) 0 10px,#ffdf7a 10px 12px)}
+.hud .row{display:flex;justify-content:space-between;align-items:center}
+.hud .time{font-size:20px;color:#fff;text-shadow:2px 2px 0 var(--rouge)}
+.slots{display:flex;gap:6px;margin-top:10px}
+.slots span{width:40px;height:40px;border:2px solid var(--cyan);display:flex;align-items:center;justify-content:center;font-size:8px;background:#0b0620;position:relative}
+.slots span em{position:absolute;bottom:-12px;font-style:normal;color:var(--cyan)}
+.bossbar{position:absolute;top:120px;left:50%;transform:translateX(-50%);width:60%;font-family:'Press Start 2P';font-size:9px;text-align:center;color:var(--or)}
+.bossbar div{height:12px;border:2px solid #000;box-shadow:0 0 0 2px var(--rouge);background:#000;margin-top:6px}
+.bossbar i{display:block;height:100%;width:74%;background:var(--rouge)}
+.hud .center{position:absolute;left:50%;top:60%;transform:translate(-50%,-50%)}
+.pop{position:absolute;font-family:'Press Start 2P';color:#fff;text-shadow:2px 2px 0 var(--rouge)}
+.burst{position:absolute;font-family:'Press Start 2P';font-size:14px;color:var(--or);text-shadow:3px 3px 0 var(--rouge);transform:rotate(-8deg)}
+
+.legal{margin:72px 0 60px;padding:22px;border:2px dashed var(--rouge);color:var(--muted);font-size:20px}
+.legal b{color:var(--creme)}
+footer{font-family:'Press Start 2P';font-size:9px;color:#5b4a85;text-align:center;padding:30px 0 50px}
+
+@media (max-width:860px){
+  .logos,.type,.hero,.loot{grid-template-columns:1fr}
+  .palette{grid-template-columns:repeat(4,1fr)}
+  .bestiaire{grid-template-columns:1fr 1fr}
+  .list{columns:1}
+}
+</style>
+</head>
+<body>
+
+<!-- ÉCRAN TITRE -->
+<section class="title">
+  <div class="sun"></div>
+  <div class="ground"><div class="floor"></div></div>
+  <div class="logo">
+    <div class="m">M<span class="e">E</span>LENCHON</div>
+    <div class="n">27</div>
+    <div class="tag">INSOUMIS JUSQU'AU DERNIER PIXEL</div>
+  </div>
+  <div class="stage">
+    <canvas data-sp="troll" data-s="5"></canvas>
+    <canvas data-sp="skin" data-s="6"></canvas>
+    <canvas data-sp="jlm" data-s="11" class="bob"></canvas>
+    <canvas data-sp="chroniqueur" data-s="6"></canvas>
+    <canvas data-sp="troll" data-s="5"></canvas>
+  </div>
+  <div class="coin">INSÈRE UN BULLETIN</div>
+</section>
+
+<div class="wrap">
+
+<h2>01 · LOGO <span>— chrome + néon, borne 1987</span></h2>
+<p class="lead">Le nom est en deux parties. « MÉLENCHON » en pixel chromé, comme les titres des bornes d'arcade. « 27 » en néon rouge pour l'échéance. L'icône d'app ne garde que la tête du héros et le 27.</p>
+<div class="grid logos">
+  <div class="card"><div class="lbl">PRINCIPAL · FOND NUIT</div>
+    <div class="mini-logo" style="background:linear-gradient(#0b0620,#2a0d52)"><div class="m">M<span class="e">E</span>LENCHON</div><div class="n">27</div></div></div>
+  <div class="card"><div class="lbl">ICÔNE APP</div>
+    <div style="height:220px;display:flex;align-items:center"><div class="icon"><span class="n">27</span><canvas id="iconHead"></canvas></div></div></div>
+  <div class="card"><div class="lbl">MONOCHROME</div>
+    <div class="mono"><div style="text-align:center"><div class="m">M<span class="e">E</span>LENCHON</div><div class="n">27</div></div></div></div>
+</div>
+
+<h2>02 · PALETTE <span>— nuit de meeting</span></h2>
+<p class="lead">Un fond nuit violet profond, le rouge pour le héros et les dégâts, le cyan pour l'interface, l'or pour les voix et le score.</p>
+<div class="grid palette">
+  <div class="sw" style="background:#0b0620"><b>NUIT</b>#0B0620</div>
+  <div class="sw" style="background:#1e0d3a"><b>AUBERGINE</b>#1E0D3A</div>
+  <div class="sw" style="background:#7d3cff"><b>HOLOGRAMME</b>#7D3CFF</div>
+  <div class="sw" style="background:#ff2d3b"><b>ROUGE</b>#FF2D3B</div>
+  <div class="sw" style="background:#ff4fa3"><b>NÉON ROSE</b>#FF4FA3</div>
+  <div class="sw" style="background:#22e3ff;color:#0b0620"><b>CYAN UI</b>#22E3FF</div>
+  <div class="sw" style="background:#ffc93c;color:#0b0620"><b>OR / VOIX</b>#FFC93C</div>
+  <div class="sw" style="background:#fff6e9;color:#0b0620"><b>CRÈME</b>#FFF6E9</div>
+</div>
+
+<h2>03 · TYPOGRAPHIE</h2>
+<div class="grid type">
+  <div class="card"><div class="lbl">TITRES & HUD</div><div class="sample px" style="font-size:18px">PRESS START 2P</div><p style="color:var(--muted)">Logo, menus, compteurs, « DÉGAGE ! ». Toujours en capitales.</p></div>
+  <div class="card"><div class="lbl">NÉON CHIFFRES</div><div class="sample" style="font-family:Monoton;font-size:44px;color:var(--rouge)">27 · 3:00</div><p style="color:var(--muted)">Uniquement pour le « 27 » et les grands chiffres.</p></div>
+  <div class="card"><div class="lbl">TEXTE COURANT</div><div class="sample">VT323 — Le programme, les répliques, le Codex.</div><p style="color:var(--muted)">Lisible en petit, garde l'esprit terminal.</p></div>
+</div>
+
+<h2>04 · LE HÉROS <span>— Jean-Luc, le Tribun</span></h2>
+<p class="lead">Cheveux blancs, veste à col Mao, l'index levé vers le ciel. Le sprite fait 20 × 25 px, il est affiché ici à l'échelle ×10. La variante « Hologramme » sert à l'arme du même nom : des clones de JLM tournent autour de lui, comme au meeting de 2017.</p>
+<div class="grid hero">
+  <div class="card"><div class="lbl">SPRITE · ×1 · ×4 · ×10</div>
+    <div class="hero-row">
+      <figure><canvas data-sp="jlm" data-s="1"></canvas><figcaption>×1</figcaption></figure>
+      <figure><canvas data-sp="jlm" data-s="4"></canvas><figcaption>×4</figcaption></figure>
+      <figure><canvas data-sp="jlm" data-s="10"></canvas><figcaption>×10</figcaption></figure>
+    </div>
+  </div>
+  <div class="card"><div class="lbl">VARIANTE HOLOGRAMME</div>
+    <div class="hero-row" style="justify-content:center;background:radial-gradient(circle,#2a0d52,transparent 70%)">
+      <canvas data-sp="jlm" data-s="6" data-m="holo" style="opacity:.8"></canvas>
+      <canvas data-sp="jlm" data-s="10" data-m="holo"></canvas>
+      <canvas data-sp="jlm" data-s="6" data-m="holo" style="opacity:.8"></canvas>
+    </div>
+    <p style="margin-top:12px;color:var(--muted)">Réplique quand il est touché : <b style="color:var(--or)">« LA RÉPUBLIQUE, C'EST MOI ! »</b></p>
+  </div>
+</div>
+
+<h2>05 · BESTIAIRE <span>— les adversaires</span></h2>
+<p class="lead">Tous les noms sont parodiques. Personne ne meurt : un adversaire vaincu est <b style="color:var(--rouge)">DÉGAGÉ</b>. Il s'envole hors de l'écran avec un gag. La liste est faite pour s'allonger : chaque personnage est une grille de pixels et une fiche.</p>
+<div class="grid bestiaire">
+  <div class="card foe"><span class="rank r-essaim">ESSAIM</span>
+    <div class="spr"><canvas data-sp="troll" data-s="9"></canvas></div>
+    <h3>LE TROLL ANONYME</h3>
+    <div class="stats">PV 10 · très rapide · 1 voix</div>
+    <p>Arrive par centaines dès la première seconde. Écrit en majuscules.</p>
+    <div class="out">Signalé, masqué.</div></div>
+  <div class="card foe"><span class="rank r-essaim">ESSAIM</span>
+    <div class="spr"><canvas data-sp="skin" data-s="7"></canvas></div>
+    <h3>LE CRÂNE RASÉ</h3>
+    <div class="stats">PV 20 · rapide · 1 voix</div>
+    <p>Fonce tête baissée, en meute. Résiste mal aux arguments.</p>
+    <div class="out">Renvoyé au vestiaire.</div></div>
+  <div class="card foe"><span class="rank r-essaim">STANDARD</span>
+    <div class="spr"><canvas data-sp="chroniqueur" data-s="7"></canvas></div>
+    <h3>LE CHRONIQUEUR DE PLATEAU</h3>
+    <div class="stats">PV 35 · moyen · 3 voix</div>
+    <p>Parle quatre heures par jour, jamais contredit. Lance des polémiques à tête chercheuse.</p>
+    <div class="out">Coupé au montage.</div></div>
+  <div class="card foe"><span class="rank r-mini">MINI-BOSS 1:30</span>
+    <div class="spr"><canvas data-sp="bardelune" data-s="7"></canvas></div>
+    <h3>JORDAN BARDELUNE</h3>
+    <div class="stats">PV 1800 · moyen · 250 voix</div>
+    <p>Spécialiste du selfie et de la vidéo verticale. Son programme sort bientôt.</p>
+    <div class="out">Reparti tourner un TikTok.</div></div>
+  <div class="card foe"><span class="rank r-boss">BOSS</span>
+    <div class="spr"><canvas data-sp="lapeine" data-s="7"></canvas></div>
+    <h3>MARINE LA PEINE</h3>
+    <div class="stats">PV 3200 · moyen · 450 voix</div>
+    <p>A changé le nom du parti, pas la recette. Invoque des Bardelune en renfort.</p>
+    <div class="out">Dédiabolisée… puis dégagée.</div></div>
+  <div class="card foe"><span class="rank r-boss">BOSS</span>
+    <div class="spr"><canvas data-sp="zemoir" data-s="7"></canvas></div>
+    <h3>ÉRIC ZÉMOIR</h3>
+    <div class="stats">PV 2600 · lent · 400 voix</div>
+    <p>Bombarde de dates de l'Histoire de France, pas toujours les bonnes.</p>
+    <div class="out">Reparti en séance de dédicaces.</div></div>
+  <div class="card foe"><span class="rank r-final">BOSS FINAL 3:00</span>
+    <div class="spr"><canvas data-sp="magnat" data-s="7"></canvas></div>
+    <h3>LE MAGNAT DES MÉDIAS</h3>
+    <div class="stats">PV 4200 · moyen · 600 voix</div>
+    <p>Possède les chaînes que tous les autres regardent. Fait apparaître des Chroniqueurs à l'infini.</p>
+    <div class="out">Zappé.</div></div>
+  <div class="card foe soon"><span class="rank r-essaim">À VENIR</span>
+    <div class="spr"><canvas data-sp="bardelune" data-s="7" data-m="silhouette"></canvas></div>
+    <h3>??? EXTENSIONS</h3>
+    <p>Les prochains : la nièce, le transfuge, l'ex-ministre… Chaque ajout prend une grille de 20 × 25 px et une fiche comme celles-ci.</p>
+    <div class="out">Liste ouverte.</div></div>
+</div>
+
+<h2>06 · VOIX & ARSENAL</h2>
+<p class="lead">On reprend la logique du Pan Bagnat. Les gouttes d'huile deviennent des bulletins de vote : c'est l'XP du jeu. On les dépense ensuite au « QG de campagne » pour les améliorations permanentes.</p>
+<div class="grid loot">
+  <div class="card"><div class="lbl">COLLECTABLES</div>
+    <div class="loot-row">
+      <figure><canvas data-sp="bulletin" data-s="6"></canvas><figcaption>1 voix</figcaption></figure>
+      <figure><canvas data-sp="bulletin" data-s="8" style="filter:hue-rotate(160deg) saturate(3)"></canvas><figcaption>5 voix</figcaption></figure>
+      <figure><canvas data-sp="urne" data-s="7"></canvas><figcaption>Urne · 50 voix</figcaption></figure>
+    </div></div>
+  <div class="card"><div class="lbl">ARMES (NIV. 1→6) · PASSIFS (NIV. 1→5)</div>
+    <ul class="list">
+      <li><b>LE VERBE TRIBUNICIEN</b>Arme de départ. Des points d'exclamation perforants filent vers l'ennemi le plus proche.</li>
+      <li><b>L'HOLOGRAMME</b>De 2 à 6 clones de JLM en orbite, qui repoussent les ennemis au contact.</li>
+      <li><b>L'AURA DE LA 6E RÉPUBLIQUE</b>Une zone qui fait des dégâts en continu et ralentit les ennemis.</li>
+      <li><b>LE TRACT BOOMERANG</b>Il traverse les rangs ennemis, puis revient vers le joueur.</li>
+      <li><b>LA PLUIE DE BULLETINS</b>Des zones ciblées, signalées par un cercle d'alerte avant l'impact.</li>
+      <li><b>LE BRUIT ET LA FUREUR</b>Une onde de choc devant et derrière, avec un fort recul.</li>
+      <li><b>PASSIFS</b>Conviction (dégâts) · Meeting en plein air (recharge) · Col Mao (PV) · Aimant à voix (collecte).</li>
+    </ul></div>
+</div>
+
+<h2>07 · HUD EN JEU</h2>
+<div class="hud" id="hud">
+  <div class="top">
+    <div class="xp"><i></i></div>
+    <div class="row"><span>NIV. 7 · 128 DÉGAGÉS</span><span class="time">02:14</span><span>🔊 ⏸</span></div>
+    <div class="slots"><span>!<em>N.4</em></span><span>HOLO<em>N.2</em></span><span>6E<em>N.1</em></span><span style="border-color:var(--or)">COL<em style="color:var(--or)">N.3</em></span></div>
+  </div>
+  <div class="bossbar">MARINE LA PEINE<div><i></i></div></div>
+  <div class="center"><canvas data-sp="jlm" data-s="4"></canvas></div>
+  <canvas data-sp="skin" data-s="3" style="position:absolute;left:18%;top:58%"></canvas>
+  <canvas data-sp="troll" data-s="3" style="position:absolute;left:28%;top:78%"></canvas>
+  <canvas data-sp="troll" data-s="3" style="position:absolute;right:22%;top:70%"></canvas>
+  <canvas data-sp="chroniqueur" data-s="3" style="position:absolute;right:12%;top:52%"></canvas>
+  <canvas data-sp="bulletin" data-s="3" style="position:absolute;left:40%;top:80%"></canvas>
+  <canvas data-sp="bulletin" data-s="3" style="position:absolute;left:62%;top:84%"></canvas>
+  <span class="pop" style="right:16%;top:46%;font-size:11px">-24</span>
+  <span class="burst" style="left:12%;top:50%">DÉGAGE !</span>
+</div>
+
+<div class="legal">
+  <b>Mention obligatoire (écran titre + fiche store) :</b> « Jeu parodique non officiel. Sans lien avec La France insoumise ni avec les personnalités caricaturées. » On n'utilise ni le logo φ ni les chartes des partis, et les noms des adversaires restent parodiques.<br><br>
+  <b>Pour la version iOS :</b> la règle 1.1.2 d'Apple refuse les jeux dont les ennemis visent uniquement une entité réelle. Le jeu doit donc garder des essaims génériques (trolls, crânes rasés, chroniqueurs), des défaites non violentes et un ton clairement satirique. La règle 1.1.1 accepte la satire politique, mais Apple garde un pouvoir d'appréciation. Lancer d'abord la version web permet de tester le ton sans risque.
+</div>
+</div>
+<footer>MÉLENCHON27 · PLANCHE D'IDENTITÉ V0.1 · DÉCEMBRE 2026</footer>
+
+<script src="sprites.js"></script>
+<script>
+// Press Start 2P dessine É comme é : en pixel, capitales sans accents (convention borne).
+document.querySelectorAll('h2,h3,.lbl,.rank,.px,.coin,.tag,.sw b,.list b,.hud .top,.bossbar,.burst,.mono .m').forEach(el => {
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const n = w.currentNode;
+    if (n.parentElement.closest('.lead')) continue;
+    n.nodeValue = n.nodeValue.replace(/[ÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ]/g, c => c.normalize('NFD')[0]); }
+});
+document.querySelectorAll('canvas[data-sp]').forEach(c =>
+  drawSprite(c, c.dataset.sp, +c.dataset.s || 6, c.dataset.m || 'normal'));
+// Icône : tête + col du héros, sans le bras levé
+(() => {
+  const full = drawSprite(document.createElement('canvas'), 'jlm', 7);
+  const c = document.getElementById('iconHead');
+  c.width = 18 * 7; c.height = 16 * 7;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  x.drawImage(full, 1 * 7, 0, 18 * 7, 16 * 7, 0, 0, 18 * 7, 16 * 7);
+})();
+</script>
+</body>
+</html>

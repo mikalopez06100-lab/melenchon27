@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0620">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Mélenchon27 — jeu d'arcade parodique non officiel. Insoumis jusqu'au dernier pixel.">
+<title>Mélenchon27</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Monoton&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{--nuit:#0b0620;--aub:#1e0d3a;--violet:#7d3cff;--rouge:#ff2d3b;--rose:#ff4fa3;--cyan:#22e3ff;--or:#ffc93c;--creme:#fff6e9;--muted:#a99bc9;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--nuit);color:var(--creme);font-family:'VT323',monospace;font-size:20px;
+  touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+[hidden]{display:none!important}
+button{font-family:'Press Start 2P';cursor:pointer;border:0;color:inherit;background:none}
+.px{font-family:'Press Start 2P'}
+
+/* ── HUD ── */
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + var(--st)) 12px 0;pointer-events:none;font-family:'Press Start 2P';font-size:9px}
+.xp{height:12px;border:2px solid #000;background:#000;box-shadow:0 0 0 2px var(--or);margin:0 2px 10px}
+.xp i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--or) 0 10px,#ffdf7a 10px 12px)}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#time{font-size:16px;color:#fff;text-shadow:2px 2px 0 var(--rouge)}
+.hbtn{pointer-events:auto;width:34px;height:34px;border:2px solid var(--cyan);background:rgba(11,6,32,.8);font-size:11px;margin-left:6px}
+.hrow2{display:flex;gap:14px;margin-top:8px;color:var(--muted)}
+#slots{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+#slots span{width:30px;height:30px;border:2px solid var(--cyan);background:rgba(11,6,32,.85);display:flex;align-items:center;justify-content:center;font-size:10px;position:relative;margin-bottom:10px}
+#slots span.p{border-color:var(--or)}
+#slots em{position:absolute;bottom:-11px;font-style:normal;font-size:7px;color:var(--cyan)}
+#slots span.p em{color:var(--or)}
+#boss{width:min(80%,460px);margin:6px auto 0;text-align:center;color:var(--or)}
+#boss div{height:10px;border:2px solid #000;box-shadow:0 0 0 2px var(--rouge);background:#000;margin-top:6px}
+#boss i{display:block;height:100%;background:var(--rouge);width:100%}
+
+#banner{position:fixed;left:0;right:0;top:38%;text-align:center;pointer-events:none;opacity:0;font-family:'Press Start 2P'}
+#banner b{display:block;font-size:clamp(22px,6vw,40px);color:var(--or);text-shadow:4px 4px 0 var(--rouge)}
+#banner span{display:block;font-size:clamp(9px,2.4vw,13px);margin-top:12px;padding:0 16px;color:#fff;text-shadow:2px 2px 0 #000}
+#banner.on{animation:ban 2.4s steps(24) forwards}
+@keyframes ban{0%{opacity:0;transform:scale(1.6)}8%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+
+/* ── Écrans ── */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(20px + var(--st)) 16px calc(20px + var(--sb));
+  background:rgba(11,6,32,.88);overflow-y:auto;touch-action:pan-y;text-align:center}
+.screen::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 4px)}
+.panel{width:100%;max-width:460px}
+h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3px 0 var(--rouge);margin-bottom:10px;line-height:1.4}
+.sub{color:var(--muted);margin-bottom:18px}
+.big{display:block;width:100%;padding:14px 12px;margin:10px 0;border:3px solid var(--cyan);background:var(--aub);font-size:12px;text-align:left;position:relative;box-shadow:4px 4px 0 #000}
+.big:active,.opt:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #000}
+.big small{display:block;font-family:'VT323';font-size:18px;color:var(--muted);margin-top:6px}
+.big.hot{border-color:var(--rouge);background:linear-gradient(90deg,#3a0f2a,var(--aub))}
+.row{display:flex;gap:10px}
+.row .big{font-size:10px;text-align:center}
+
+/* menu */
+#menu{background:linear-gradient(#0b0620 0%,#2a0d52 55%,#5a1250 100%)}
+.logo .m{font-family:'Press Start 2P';font-size:clamp(22px,7vw,40px);background:linear-gradient(#fff 0%,#cfe9ff 40%,#4b3f9e 52%,#ffd6f0 60%,#fff 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #1a0838) drop-shadow(0 0 14px rgba(255,79,163,.5))}
+.e{position:relative;display:inline-block}
+.e::before{content:"";position:absolute;left:38%;top:-.32em;width:.34em;height:.16em;background:#fff;transform:skewX(-35deg)}
+.logo .n{font-family:'Monoton';font-size:clamp(70px,22vw,130px);line-height:.95;color:var(--rouge);text-shadow:0 0 6px #fff,0 0 18px var(--rouge),0 0 40px var(--rouge)}
+.logo .tag{font-family:'Press Start 2P';font-size:9px;color:var(--or);margin:4px 0 16px}
+#heroMenu{margin:0 auto 6px;animation:bob .8s steps(2) infinite}
+@keyframes bob{50%{transform:translateY(-5px)}}
+.hint{font-size:17px;color:var(--muted);margin-top:12px}
+.legal{font-size:15px;color:#6f5f99;margin-top:14px}
+.legal a{color:#8f80bb}
+
+/* level up */
+#levelup h2{animation:pop .4s steps(4)}
+@keyframes pop{from{transform:scale(1.5)}}
+.opt{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0;padding:12px;border:3px solid var(--cyan);background:var(--aub);text-align:left;box-shadow:4px 4px 0 #000}
+.opt.passive{border-color:var(--or)}
+.opt .ico{flex:0 0 46px;height:46px;display:flex;align-items:center;justify-content:center;font-size:18px;background:#0b0620;border:2px solid currentColor;color:var(--cyan)}
+.opt.passive .ico{color:var(--or)}
+.opt .txt{flex:1}
+.opt em{font-style:normal;font-size:8px;color:var(--rose)}
+.opt b{display:block;font-size:10px;line-height:1.5;margin:5px 0;color:var(--creme)}
+.opt .txt>span{font-family:'VT323';font-size:18px;color:var(--muted)}
+.opt kbd{font-size:8px;color:#5b4a85}
+
+/* fin */
+#endGrade{display:inline-block;font-family:'Press Start 2P';font-size:10px;color:var(--nuit);background:var(--or);padding:8px 10px;margin:6px 0 16px;line-height:1.5}
+#endStats{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+#endStats li{background:var(--aub);border:2px solid #34195e;padding:10px;color:var(--muted)}
+#endStats b{display:block;font-family:'Press Start 2P';font-size:14px;color:#fff;margin-bottom:6px}
+
+/* QG */
+.qgrow{display:flex;align-items:center;gap:10px;background:var(--aub);border:2px solid #34195e;padding:12px;margin:8px 0;text-align:left}
+.qgrow div{flex:1}
+.qgrow b{display:block;font-family:'Press Start 2P';font-size:9px;line-height:1.5}
+.qgrow span{display:block;color:var(--muted);font-size:17px}
+.qgrow i{font-style:normal;color:var(--or);letter-spacing:2px}
+.qgrow button{font-size:8px;padding:10px 8px;border:2px solid var(--or);color:var(--or);white-space:nowrap}
+.qgrow button:disabled{opacity:.35;cursor:default}
+
+/* bestiaire */
+#codexList{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.cx{background:var(--aub);border:2px solid #34195e;padding:12px 8px;display:flex;flex-direction:column;align-items:center}
+.cx canvas{image-rendering:pixelated;margin-bottom:8px;max-width:100%}
+.cx b{font-family:'Press Start 2P';font-size:8px;line-height:1.5;color:var(--or)}
+.cx span{font-size:15px;color:var(--muted)}
+.cx p{font-size:16px;color:var(--cyan);margin-top:4px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" hidden>
+  <div class="xp"><i id="xpbar"></i></div>
+  <div class="hrow">
+    <span id="lvl">NIV. 1</span>
+    <span id="time">00:00</span>
+    <span><button class="hbtn" id="bMute" aria-label="Son">♪</button><button class="hbtn" id="bPause" aria-label="Pause">II</button></span>
+  </div>
+  <div class="hrow2"><span id="kills">0 DEGAGES</span><span id="voix">0 VOIX</span></div>
+  <div id="slots"></div>
+  <div id="boss" hidden><span id="bossName"></span><div><i id="bossbar"></i></div></div>
+</div>
+<div id="banner"></div>
+
+<!-- MENU -->
+<section class="screen" id="menu" hidden>
+  <div class="panel">
+    <canvas id="heroMenu"></canvas>
+    <div class="logo">
+      <div class="m">M<span class="e">E</span>LENCHON</div>
+      <div class="n">27</div>
+      <div class="tag">INSOUMIS JUSQU'AU DERNIER PIXEL</div>
+    </div>
+    <button class="big hot" data-mode="eclair">MEETING ECLAIR · 3 MIN<small>Un mini-boss à 1:30, le boss final à 3:00. <span id="best-eclair"></span></small></button>
+    <button class="big" data-mode="campagne">CAMPAGNE COMPLETE · 10 MIN<small>Les boss reviennent, les vagues grossissent. <span id="best-campagne"></span></small></button>
+    <button class="big" data-mode="infini">MANDAT INFINI<small>Tenir le plus longtemps possible. <span id="best-infini"></span></small></button>
+    <div class="row">
+      <button class="big" id="bQG">QG DE CAMPAGNE</button>
+      <button class="big" id="bCodex">BESTIAIRE</button>
+    </div>
+    <div class="row"><button class="big muteBtn">SON : OUI</button></div>
+    <p class="px" id="menuVoix" style="font-size:9px;color:var(--or);margin-top:6px"></p>
+    <p class="hint">Glisse le doigt n'importe où pour bouger · les armes tirent toutes seules · ZQSD ou flèches sur ordi</p>
+    <p class="legal">Jeu parodique non officiel. Sans lien avec La France insoumise ni avec les personnalités caricaturées. · <a href="identite.html">Planche d'identité</a></p>
+  </div>
+</section>
+
+<!-- LEVEL UP -->
+<section class="screen" id="levelup" hidden>
+  <div class="panel">
+    <h2>NIVEAU SUPERIEUR !</h2>
+    <p class="sub">Choisis une amélioration</p>
+    <div id="cards"></div>
+  </div>
+</section>
+
+<!-- PAUSE -->
+<section class="screen" id="pause" hidden>
+  <div class="panel">
+    <h2>PAUSE</h2>
+    <p class="sub">« Je ne lâcherai rien. »</p>
+    <button class="big hot" id="bResume">REPRENDRE</button>
+    <button class="big muteBtn">SON : OUI</button>
+    <button class="big" id="bQuit">ABANDONNER</button>
+  </div>
+</section>
+
+<!-- FIN -->
+<section class="screen" id="end" hidden>
+  <div class="panel">
+    <h2 id="endTitle">FIN DE CAMPAGNE</h2>
+    <p class="sub" id="endSub"></p>
+    <div id="endGrade"></div>
+    <ul id="endStats"></ul>
+    <button class="big hot" id="bAgain">REJOUER</button>
+    <button class="big" id="bMenu">MENU</button>
+  </div>
+</section>
+
+<!-- QG -->
+<section class="screen" id="qg" hidden>
+  <div class="panel">
+    <h2>QG DE CAMPAGNE</h2>
+    <p class="sub">Les voix récoltées en partie financent des améliorations permanentes.</p>
+    <p class="px" id="qgVoix" style="font-size:10px;color:var(--or)"></p>
+    <div id="qgList"></div>
+    <button class="big back">RETOUR</button>
+  </div>
+</section>
+
+<!-- BESTIAIRE -->
+<section class="screen" id="codex" hidden>
+  <div class="panel">
+    <h2>BESTIAIRE</h2>
+    <p class="sub">Personne ne meurt ici : un adversaire vaincu est dégagé.</p>
+    <div id="codexList"></div>
+    <button class="big back">RETOUR</button>
+  </div>
+</section>
+
+<script src="sprites.js"></script>
+<script src="game.js"></script>
+<script>drawSprite(document.getElementById('heroMenu'), 'jlm', 5);</script>
+</body>
+</html>
