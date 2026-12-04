@@ -348,7 +348,7 @@ function startGame(mode) {
   P = { x: 0, y: 0, r: 14, face: 1, inv: 0, hp: 0, xp: 0, lvl: 1, next: xpNext(1), weapons: { verbe: 1 }, passives: {}, trail: 0 };
   G = {
     mode, time: 0, kills: 0, voix: 0, enemies: [], shots: [], eshots: [], pickups: [], zones: [], fx: [], fly: [], parts: [], texts: [],
-    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 50, bi: 0, bosses: bossPlan(mode), score: 0, combo: 0, bossKills: 0, allies: [], nextCard: 20, bubbles: [], nextQuip: 6, stageCd: {}, charge: 0, lift: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
+    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 18, bi: 0, bosses: bossPlan(mode), score: 0, combo: 0, bossKills: 0, allies: [], nextCard: 20, bubbles: [], nextQuip: 6, stageCd: {}, charge: 0, lift: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
   };
   G.S = stats(); P.hp = G.S.maxHp;
   $('#hud').hidden = false;
@@ -385,9 +385,13 @@ function nearest(x, y, maxR) {
 }
 
 // ───────── Ennemis ─────────
-function edgePos(extra = 60) {
-  const a = rnd(0, TAU), R = Math.hypot(VW, VH) / ZOOM / 2 + extra;
-  return [P.x + Math.cos(a) * R, P.y + Math.sin(a) * R];
+function edgePos(extra = 60, near = G && G.time < 40) {
+  const a = rnd(0, TAU), c = Math.cos(a), sn = Math.sin(a);
+  // Début de partie : on apparaît juste derrière le bord réel de l'écran (et non sur le cercle
+  // qui l'englobe, à ~800 px sur téléphone en portrait) pour que l'action démarre tout de suite.
+  const hw = VW / ZOOM / 2, hh = VH / ZOOM / 2;
+  const R = near ? Math.min(hw / Math.max(Math.abs(c), 1e-3), hh / Math.max(Math.abs(sn), 1e-3)) + 50 : Math.hypot(VW, VH) / ZOOM / 2 + extra;
+  return [P.x + c * R, P.y + sn * R];
 }
 function makeEnemy(type, x, y, hpMul = 1) {
   const d = ENEMIES[type], img = spr(type, d.scale);
@@ -409,7 +413,7 @@ function ring(type, n, hpMul) {
   for (let i = 0; i < n; i++) { const a = gap + TAU / 8 + i / (n - 1) * TAU * 0.75; makeEnemy(type, P.x + Math.cos(a) * R, P.y + Math.sin(a) * R, hpMul); }
 }
 function spawnBoss(type, hpMul = 1) {
-  const [x, y] = edgePos(40);
+  const [x, y] = edgePos(40, false); // les boss gardent leur entrée de loin
   const e = makeEnemy(type, x, y, hpMul);
   e.quip = rnd(5, 8);
   const nul = ENEMIES[type].nul;
@@ -732,9 +736,10 @@ function step(dt) {
   // En Mandat infini, la difficulté s'emballe après 5 minutes.
   const hard = G.mode === 'campagne';
   const hpMul = (1 + t / 170) * (hard ? 1 + t / 900 : 1) + (M.dur ? 0 : Math.pow(Math.max(0, t - 300) / 200, 2));
-  G.spawnAcc += dt * Math.min(0.7 + t / 22, hard ? 18 : M.dur ? 15 : 18) * (hard ? CAMP_SPAWN : G.mode === 'eclair' ? 0.8 : 1);
+  G.spawnAcc += dt * Math.min(Math.max(t < 3 ? 0 : 2.2, 0.7 + t / 22), hard ? 18 : M.dur ? 15 : 18) * (hard ? CAMP_SPAWN : G.mode === 'eclair' ? 0.8 : 1);
   const cap = M.dur ? 380 : Math.min(620, 380 + Math.max(0, t - 300) / 2);
   while (G.spawnAcc >= 1) { G.spawnAcc--; if (G.enemies.length < cap) spawnMob(t, hpMul); }
+  if (!G.opened && t >= 0.6) { G.opened = 1; for (let i = 0; i < 14; i++) { const [x, y] = edgePos(); makeEnemy('troll', x, y, hpMul); } }
   if (t >= G.nextWave) { G.nextWave += 35; ring('troll', 18 + Math.floor(t / 35) * 3, hpMul); }
 
   // Joueur
