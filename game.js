@@ -10,7 +10,28 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const noAcc = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const fmt = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+// Vibration : l'API standard sur Android. Safari iPhone l'ignore ; depuis iOS 18, basculer un
+// interrupteur natif (<input type="checkbox" switch>) déclenche un léger retour haptique : on s'en sert.
+let hapticEl = null;
+function iosHaptic() {
+  if (!hapticEl) {
+    hapticEl = document.createElement('label');
+    hapticEl.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0';
+    hapticEl.innerHTML = '<input type="checkbox" switch>';
+    document.body.appendChild(hapticEl);
+  }
+  hapticEl.click();
+}
+const vibrate = p => {
+  try {
+    if (navigator.vibrate) navigator.vibrate(p);
+    else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+      // Un coup par impulsion du motif (au plus 3), espacés comme le motif.
+      const pulses = Array.isArray(p) ? p.filter((_, i) => i % 2 === 0).slice(0, 3) : [p];
+      let at = 0; pulses.forEach((d, i) => { setTimeout(iosHaptic, at); at += d + (Array.isArray(p) ? p[i * 2 + 1] || 0 : 0); });
+    }
+  } catch (e) {}
+};
 
 // ───────── Écran ─────────
 let VW = 0, VH = 0, DPR = 1, ZOOM = 1;
@@ -340,7 +361,8 @@ function hurt(e, base, kx = 0, ky = 0, quiet = false) {
   if (e.dead) return;
   const dmg = Math.max(1, Math.round(base * G.S.dmgMul * rnd(0.9, 1.1) * (e.hide > 0 ? 0.25 : 1)));
   e.hp -= dmg; e.flash = 0.08;
-  const kb = e.d.boss ? 0.06 : 1; e.kx += kx * kb; e.ky += ky * kb;
+  // Les opposants encaissent de mieux en mieux le recul : passé quelques minutes, on ne peut plus les tenir à distance indéfiniment.
+  const kb = e.d.boss ? 0.06 : 1 / (1 + G.time / (MODES[G.mode].dur ? 900 : 240)); e.kx += kx * kb; e.ky += ky * kb;
   if (G.texts.length < 70) addText(e.x + rnd(-6, 6), e.y - e.h / 2, '-' + dmg, quiet ? '#ffb3d6' : '#fff', 0.6, quiet ? 7 : 9);
   if (!quiet) sfx('hit');
   if (e.hp <= 0) degage(e);
@@ -394,7 +416,7 @@ function discours(st) {
   G.fx.push({ k: 'ring', x: P.x, y: P.y, r: STAGE_R, t: 0.5, T: 0.5 }, { k: 'ring', x: P.x, y: P.y, r: STAGE_R * 0.6, t: 0.35, T: 0.35 });
   addText(P.x, P.y - 70, pick(['DISCOURS !', 'LA 6E REPUBLIQUE !', 'RESISTANCE !', 'ON VA GAGNER !']), '#ffc93c', 1.6, 12);
   if (n) addText(P.x, P.y - 52, `${n} DEGAGES`, '#22e3ff', 1.4, 9);
-  G.shake = 0.35; sfx('win'); vibrate([40, 30, 80]);
+  G.shake = 0.35; sfx('win'); vibrate([60, 40, 60, 40, 120]);
 }
 function summonAlly() {
   const free = Object.keys(ALLIES).filter(id => !G.allies.some(a => a.type === id));
@@ -577,6 +599,11 @@ function step(dt) {
     e.x += dx / dist * sp * dt + e.kx * dt; e.y += dy / dist * sp * dt + e.ky * dt;
     e.kx *= dec; e.ky *= dec; e.flash -= dt; e.hcd -= dt;
     if (e.d.boss) bossAI(e, dt, dx / dist, dy / dist);
+    else if (e.type === 'chroniqueur' && !M.dur && t >= 120 && dist < 480 && (e.ai -= dt) <= 0) {
+      // Polémique à tête chercheuse : passe par-dessus le recul et l'Aura.
+      e.ai = rnd(4, 6) / (1 + t / 600);
+      if (G.eshots.length < 70) G.eshots.push({ x: e.x, y: e.y, vx: dx / dist * 120, vy: dy / dist * 120, life: 5, home: 1, txt: pick(['POLEMIQUE', 'CLASH', 'BUZZ', 'FAKE']), dmg: Math.round(6 * e.dm) });
+    }
     else if (dist > far) { const [x, y] = edgePos(); e.x = x; e.y = y; }
     if (dist < e.d.r + P.r && P.inv <= 0 && !G.over) { hurtPlayer(Math.round(e.d.dmg * e.dm)); if (e.d.boss) { e.kx -= dx / dist * 260; e.ky -= dy / dist * 260; e.dash = 0; } }
   }
@@ -630,7 +657,9 @@ function step(dt) {
   G.shots = G.shots.filter(s => s.life > 0 && s.pierce > 0);
 
   for (const s of G.eshots) {
-    s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    s.life -= dt;
+    if (s.home) { const dx = P.x - s.x, dy = P.y - s.y, d = Math.hypot(dx, dy) || 1, sp = 120 + G.time / 10; s.vx += (dx / d * sp - s.vx) * dt * 0.9; s.vy += (dy / d * sp - s.vy) * dt * 0.9; }
+    s.x += s.vx * dt; s.y += s.vy * dt;
     if (Math.hypot(P.x - s.x, P.y - s.y) < P.r + 10 && P.inv <= 0 && !G.over) { hurtPlayer(s.dmg); s.life = 0; }
   }
   G.eshots = G.eshots.filter(s => s.life > 0);
@@ -902,8 +931,9 @@ function render() {
   }
   ctx.font = '9px "Press Start 2P"';
   for (const s of G.eshots) {
-    ctx.fillStyle = '#140c1c'; ctx.fillRect(s.x - 20, s.y - 9, 40, 14);
-    ctx.fillStyle = '#ffc93c'; ctx.fillText(s.txt, s.x, s.y + 2);
+    const w = s.txt.length * 9 + 6;
+    ctx.fillStyle = s.home ? '#ff4fa3' : '#140c1c'; ctx.fillRect(s.x - w / 2, s.y - 9, w, 14);
+    ctx.fillStyle = s.home ? '#140c1c' : '#ffc93c'; ctx.fillText(s.txt, s.x, s.y + 2);
   }
   // Effets
   for (const f of G.fx) {
