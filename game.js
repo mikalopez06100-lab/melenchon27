@@ -101,6 +101,7 @@ const ENEMIES = {
   lapeine: { name: 'Marine La Peine', hp: 3200, speed: 66, dmg: 24, xp: 50, scale: 4, r: 34, boss: true, out: 'Dédiabolisée… puis dégagée.' },
   retaillo: { name: 'Bruno Retaillo', hp: 2800, speed: 60, dmg: 22, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti rétablir l’ordre ailleurs.' },
   lezard: { name: 'David Lézard', hp: 2400, speed: 72, dmg: 20, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti bronzer sur la Croisette.' },
+  glucks: { name: 'Raphaël Glucksmou', hp: 900, speed: 58, dmg: 6, xp: 30, scale: 4, r: 34, boss: true, nul: true, out: 'Reparti écrire une tribune.' },
   magnat: { name: 'Le Magnat des Médias', hp: 4200, speed: 62, dmg: 30, xp: 50, scale: 4, r: 34, boss: true, final: true, out: 'Zappé.' },
 };
 const MOB_OUT = {
@@ -139,6 +140,11 @@ const QUIPS = {
     intro: 'MOINS D ETAT, PLUS DE SOLEIL !',
     say: ['MOINS D ETAT !', 'JE COUPE TOUT', 'BUDGET : ZERO', 'ON SE VOIT A CANNES ?', 'PRIVATISONS LA PLAGE', 'LE SERVICE PUBLIC ? CONNAIS PAS', 'JE ME FAIS DISCRET...'],
     out: ['Reparti bronzer sur la Croisette.', 'Coupé dans son propre budget.', 'Reparti en tapis rouge.'],
+  },
+  glucks: {
+    intro: 'BONJOUR... ON SE CONNAIT ?',
+    say: ['UNISSONS-NOUS... SANS VOUS', 'J AI ECRIT UNE TRIBUNE', 'C EST TRES COMPLEXE', 'PLACE PUBLIQUE ! IL Y A QUELQU UN ?', 'DE GAUCHE, MAIS PAS TROP', 'ON EN DEBAT A SAINT-GERMAIN ?', 'JE RECULE, C EST STRATEGIQUE', 'ATTENTION A MON ECHARPE !'],
+    out: ['Reparti écrire une tribune.', 'Reparti à Saint-Germain-des-Prés.', 'S’est désisté… en faveur de personne.', 'A perdu son écharpe dans la mêlée.'],
   },
   magnat: {
     intro: 'BIENVENUE SUR MA CHAINE !',
@@ -283,8 +289,8 @@ const stageReady = st => (G.stageCd[st.k] || 0) <= G.time;
 
 const MODES = {
   // Meeting éclair : La Peine + deux boss tirés au sort parmi les autres, puis le Magnat (voir bossPlan).
-  eclair: { name: 'Meeting éclair', dur: 180, bosses: [[60, '?'], [105, '?'], [145, '?'], [180, 'magnat']] },
-  campagne: { name: 'Campagne complète', dur: 600, bosses: [[75, 'bardelune'], [150, 'lezard'], [225, 'zemoir'], [300, 'retaillo'], [375, 'lapeine'], [450, 'lezard'], [525, 'retaillo'], [600, 'magnat']] },
+  eclair: { name: 'Meeting éclair', dur: 180, bosses: [[30, 'glucks'], [60, '?'], [105, '?'], [145, '?'], [180, 'magnat']] },
+  campagne: { name: 'Campagne complète', dur: 600, bosses: [[40, 'glucks'], [75, 'bardelune'], [150, 'lezard'], [225, 'zemoir'], [300, 'retaillo'], [375, 'lapeine'], [450, 'lezard'], [525, 'retaillo'], [600, 'magnat']] },
   infini: { name: 'Mandat infini', dur: 0, bosses: null },
 };
 const xpNext = l => Math.round(2 + l * 2.5 + Math.pow(l, 1.5));
@@ -299,7 +305,8 @@ function bossPlan(mode) {
   if (mode !== 'eclair') return M.bosses.map(b => [...b]);
   const pool = MINI_BOSSES.slice().sort(() => Math.random() - 0.5).slice(0, 2);
   const minis = [...pool, 'lapeine'].sort(() => Math.random() - 0.5);
-  return M.bosses.map(([t, k], i) => [t, k === '?' ? minis[i] : k]);
+  let j = 0;
+  return M.bosses.map(([t, k]) => [t, k === '?' ? minis[j++] : k]);
 }
 
 function stats() {
@@ -384,8 +391,10 @@ function spawnBoss(type, hpMul = 1) {
   const [x, y] = edgePos(40);
   const e = makeEnemy(type, x, y, hpMul);
   e.quip = rnd(5, 8);
-  banner('ALERTE', `${noAcc(ENEMIES[type].name).toUpperCase()} ENTRE EN SCENE`);
+  const nul = ENEMIES[type].nul;
+  banner(nul ? 'ALERTE ?' : 'ALERTE', `${noAcc(ENEMIES[type].name).toUpperCase()} ${nul ? 'ESSAIE D ENTRER EN SCENE' : 'ENTRE EN SCENE'}`);
   say(e, QUIPS[type].intro, 3);
+  if (nul) { say(P, 'LUI ? SERIEUSEMENT ?', 2.4); sfx('pick'); return; }
   sfx('boss'); vibrate([60, 40, 60]);
   // Un camarade accourt à chaque boss.
   if (G.allies.length < 2) G.allyAt = G.time + 1.8;
@@ -408,6 +417,15 @@ function bossAI(e, dt, ux, uy) {
       e.ai = 4;
       if (G.enemies.length < 420) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; makeEnemy('skin', e.x + Math.cos(a) * 70, e.y + Math.sin(a) * 70, hm); }
       addText(e.x, e.y - e.h / 2 - 8, 'RENFORTS !', '#ffc93c', 1, 10);
+      break;
+    case 'glucks':
+      // Au bout de 25 s, il se désiste tout seul.
+      if (!e.born) e.born = G.time;
+      if (G.time - e.born > 25) { e.desist = true; addText(e.x, e.y - e.h / 2 - 8, 'JE ME DESISTE !', '#a99bc9', 1.4, 10); hurt(e, 1e6, 0, 0, true); break; }
+      // Une tribune lente et inoffensive… ou presque.
+      e.ai = 3;
+      G.eshots.push({ x: e.x, y: e.y, vx: ux * 85, vy: uy * 85, life: 6, txt: pick(['TRIBUNE', 'OP-ED', 'NUANCE']), dmg: 4 });
+      if (Math.random() < 0.4) addText(e.x, e.y - e.h / 2 - 8, pick(['JE RECULE !', 'C EST COMPLEXE...', 'UNION ?']), '#a99bc9', 1, 9);
       break;
     case 'retaillo':
       // Rétablit l'ordre : un cercle de panneaux STOP qui s'élargit.
@@ -457,13 +475,13 @@ function degage(e) {
     G.parts.push({ x: e.x, y: e.y, vx: rnd(-160, 160), vy: rnd(-220, 40), t: rnd(0.4, 0.9), c: pick(['#ff2d3b', '#ffc93c', '#22e3ff', '#ff4fa3', '#fff6e9']), s: rnd(2, 4) });
   }
   G.combo++;
-  if (e.d.boss) G.bossKills++;
-  addScore(e.d.boss ? BOSS_PTS * (1 + 0.25 * (G.bossKills - 1)) : PTS[e.type] || 10);
+  if (e.d.boss && !e.d.nul) G.bossKills++;
+  addScore(e.d.nul ? 300 : e.d.boss ? BOSS_PTS * (1 + 0.25 * (G.bossKills - 1)) : PTS[e.type] || 10);
   if (e.d.boss) {
     drop(e.x, e.y, 'urne');
     for (let i = 0; i < 12; i++) drop(e.x + rnd(-60, 60), e.y + rnd(-60, 60), 'b5');
-    banner('DEGAGE !', noAcc(pick(QUIPS[e.type].out)).toUpperCase());
-    say(P, pick(QUIPS.jlmBoss), 2);
+    banner(e.desist ? 'DESISTEMENT !' : 'DEGAGE !', noAcc(e.desist ? 'S’est désisté… en faveur de personne.' : pick(QUIPS[e.type].out)).toUpperCase());
+    say(P, e.d.nul ? pick(['MEME PAS EU BESOIN DE FORCER', 'IL ETAIT LA, LUI ?', 'TROP FACILE']) : pick(QUIPS.jlmBoss), 2);
     sfx('win'); vibrate([80, 50, 80]); G.shake = 0.3;
     if (e.d.final && MODES[G.mode].dur) G.winAt = G.time + 1.6;
   } else {
@@ -639,7 +657,7 @@ function step(dt) {
       spawnBoss(k, M.dur <= 180 ? (k === 'magnat' ? 1 : 0.75) : t < 200 ? 1.05 : 1.15 + (t - 200) / 240); G.bi++;
     }
   } else if (t >= (G.bi + 1) * 90) {
-    const cyc = ['bardelune', 'lezard', 'zemoir', 'retaillo', 'lapeine', 'magnat'];
+    const cyc = ['glucks', 'bardelune', 'lezard', 'zemoir', 'retaillo', 'lapeine', 'magnat'];
     spawnBoss(cyc[G.bi % cyc.length], 1 + Math.floor(G.bi / cyc.length) * 0.8 + G.bi * 0.08); G.bi++;
   }
   // Essaims
@@ -675,6 +693,7 @@ function step(dt) {
     // Un boss semé hors écran revient vite : on ne peut pas le laisser derrière soi.
     if (e.d.boss && dist > far * 0.55) sp *= 2.6;
     if (e.dash > 0) { e.dash -= dt; sp *= 2.3; }
+    if (e.d.nul && dist < 260) sp *= -0.8; // Glucksmou garde ses distances.
     e.x += dx / dist * sp * dt + e.kx * dt; e.y += dy / dist * sp * dt + e.ky * dt;
     e.kx *= dec; e.ky *= dec; e.flash -= dt; e.hcd -= dt;
     if (e.d.boss) bossAI(e, dt, dx / dist, dy / dist);
