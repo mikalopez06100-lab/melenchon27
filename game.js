@@ -1021,12 +1021,9 @@ function render() {
   const hw = VW / ZOOM / 2 + 80, hh = VH / ZOOM / 2 + 100;
   const vis = (x, y) => Math.abs(x - P.x) < hw && Math.abs(y - P.y) < hh;
 
-  // Sol : Place de la République
-  const T = 64, x0 = Math.floor((P.x - hw) / T), x1 = Math.ceil((P.x + hw) / T), y0 = Math.floor((P.y - hh) / T), y1 = Math.ceil((P.y + hh) / T);
-  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-    ctx.fillStyle = ((x + y) & 1) ? '#170a2e' : '#1d0e3a';
-    ctx.fillRect(x * T, y * T, T, T);
-  }
+  // Sol : pavés parisiens en éventail (motif précalculé, répété)
+  ctx.fillStyle = pavePattern || (pavePattern = ctx.createPattern(makePaves(), 'repeat'));
+  ctx.fillRect(P.x - hw, P.y - hh, hw * 2, hh * 2);
   if (vis(0, 0) || Math.hypot(P.x, P.y) < hw + 160) {
     ctx.strokeStyle = '#ff4fa3'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(0, 0, 130, 0, TAU); ctx.stroke();
@@ -1210,6 +1207,31 @@ function drawBubbles(sx, sy) {
     q.lines.forEach((l, i) => ctx.fillText(l, x, y + 4 + BUB_FONT + i * BUB_LH));
   }
   ctx.globalAlpha = 1;
+}
+
+// Pavés en éventail (« queue de paon ») : demi-disques de 64 px empilés en quinconce,
+// chaque anneau découpé en pavés aux teintes légèrement variées. Tuile 128×64 raccordable.
+let pavePattern = null;
+function makePaves() {
+  const W = 128, H = 64, R = 64, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const shades = ['#1e0f38', '#22113f', '#1b0d33', '#251443', '#200f3b'];
+  g.fillStyle = '#120726'; g.fillRect(0, 0, W, H);
+  for (let j = -1; j <= 4; j++) for (let i = -1; i <= 2; i++) {
+    const cx = i * W + (j & 1 ? W / 2 : 0), cy = j * (H / 2);
+    g.fillStyle = '#120726'; g.beginPath(); g.moveTo(cx - R, cy); g.arc(cx, cy, R, Math.PI, TAU); g.fill();
+    for (let r = R - 4; r > 4; r -= 8) {
+      const n = Math.max(3, Math.round(Math.PI * r / 10));
+      for (let k = 0; k < n; k++) {
+        const a0 = Math.PI + k * Math.PI / n + 0.04, a1 = Math.PI + (k + 1) * Math.PI / n - 0.04;
+        g.strokeStyle = shades[Math.floor(rand() * shades.length)]; g.lineWidth = 6.5;
+        g.beginPath(); g.arc(cx, cy, r, a0, a1); g.stroke();
+      }
+    }
+    g.strokeStyle = '#2b1850'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, R - 0.5, Math.PI, TAU); g.stroke();
+  }
+  return c;
 }
 
 // Sandwich de soin (pain, jambon, salade) dessiné en pixels
