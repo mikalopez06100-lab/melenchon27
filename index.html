@@ -136,12 +136,13 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
 .qgrow button:disabled{opacity:.35;cursor:default}
 
 /* bestiaire */
-#codexList{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+#codexList,.cxGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 .cx{background:var(--aub);border:2px solid #34195e;padding:12px 8px;display:flex;flex-direction:column;align-items:center}
 .cx canvas{image-rendering:pixelated;margin-bottom:8px;max-width:100%}
 .cx b{font-family:'Press Start 2P';font-size:8px;line-height:1.5;color:var(--or)}
 .cx span{font-size:15px;color:var(--muted)}
 .cx p{font-size:16px;color:var(--cyan);margin-top:4px}
+.cx .todo{font-size:13px;color:var(--rose);margin-top:6px}
 </style>
 </head>
 <body>
@@ -238,6 +239,9 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
     <p class="sub">Les voix récoltées en partie financent des améliorations permanentes.</p>
     <p class="px" id="qgVoix" style="font-size:10px;color:var(--or)"></p>
     <div id="qgList"></div>
+    <h2 style="margin-top:18px">LES CAMARADES</h2>
+    <p class="sub">Ils rejoignent Jean-Luc en renfort pendant 22 s.</p>
+    <div id="qgTeam" class="cxGrid"></div>
     <button class="big back">RETOUR</button>
   </div>
 </section>

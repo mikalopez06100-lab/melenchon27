@@ -549,6 +549,8 @@ function summonAlly() {
   const type = pick(free), d = ALLIES[type], img = spr(type, 2);
   G.allies.push({ type, d, img, x: P.x + rnd(-40, 40), y: P.y + 60, t: ALLY_DUR, cd: 0.5, dash: 0, vx: 0, vy: 0, hit: new Set(), face: 1, slot: G.allies.length });
   banner('RENFORT !', `${noAcc(d.name).toUpperCase()} REJOINT LE MEETING`);
+  if (!save.allies) save.allies = {};
+  if (!save.allies[type]) { save.allies[type] = 1; persist(); }
   say(G.allies[G.allies.length - 1], d.cry, 2.4);
   sfx('level'); vibrate([30, 30, 30]);
 }
@@ -1260,6 +1262,17 @@ function showQG() {
     btn.disabled = L >= 5 || save.voix < cost;
     btn.onclick = () => { save.voix -= cost; save.up[k]++; persist(); sfx('buy'); showQG(); };
     row.appendChild(btn); box.appendChild(row);
+  }
+  // Les camarades : Jean-Luc et les renforts LFI, présentés comme dans le bestiaire.
+  const team = $('#qgTeam'); team.innerHTML = '';
+  const cards = [['jlm', 'Jean-Luc', 'Le Tribun : c’est toi. Verbe, fureur, aura, et l’estrade pour tout balayer.', 'JE NE LACHERAI RIEN !', true],
+    ...Object.entries(ALLIES).map(([k, d]) => [k, d.name, d.role, d.cry, (save.allies || {})[k]])];
+  for (const [k, name, role, cry, seen] of cards) {
+    const card = document.createElement('div'); card.className = 'cx';
+    card.appendChild(drawSprite(document.createElement('canvas'), k, k === 'jlm' ? 3 : 4));
+    card.insertAdjacentHTML('beforeend', `<b>${noAcc(name).toUpperCase()}</b><span>${role}</span><p>« ${cry} »</p>`
+      + (seen ? '' : '<span class="todo">Jamais encore en renfort : ramasse une carte RENFORT en partie.</span>'));
+    team.appendChild(card);
   }
   $('#qg').hidden = false;
 }
