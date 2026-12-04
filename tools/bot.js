@@ -42,7 +42,7 @@ window.botRun = function (mode, maxT = 900, skill = 0.5, picks = 'smart') {
   const G = M.G;
   return {
     mode, t: Math.round(G.time), win: G.over && document.querySelector('#endTitle').textContent === 'VICTOIRE !',
-    lvl: M.P.lvl, pauses, kills: G.kills, hp: hpLog.join(' '),
+    lvl: M.P.lvl, pauses, kills: G.kills, score: Math.floor(G.score), hp: hpLog.join(' '),
     boss: [...bossT].map(([e, v]) => `${e.type}:${v[0]}-${e.dead ? v[1] : '…'}`).join(' '),
     arms: Object.entries(M.P.weapons).map(([k, v]) => k + v).join(','),
   };
@@ -53,5 +53,5 @@ window.botReport = function (mode, n = 4, skill = 0.5, picks = 'smart', maxT = 9
   for (let k = 0; k < n; k++) rows.push(botRun(mode, maxT, skill, picks));
   const w = rows.filter(r => r.win).length;
   return `== ${mode} skill=${skill} picks=${picks} : ${w}/${n} victoires\n` +
-    rows.map(r => `t=${r.t}s win=${r.win} niv=${r.lvl} pauses=${r.pauses} degages=${r.kills} PV/30s:${r.hp} [${r.arms}] | ${r.boss}`).join('\n');
+    rows.map(r => `t=${r.t}s win=${r.win} niv=${r.lvl} pts=${r.score} pauses=${r.pauses} degages=${r.kills} PV/30s:${r.hp} [${r.arms}] | ${r.boss}`).join('\n');
 };

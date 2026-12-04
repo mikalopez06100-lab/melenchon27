@@ -27,7 +27,7 @@ const spr = (id, s, m = 'normal') => SPR[id + s + m] || (SPR[id + s + m] = drawS
 
 // ───────── Sauvegarde ─────────
 const SAVE_KEY = 'm27-save-v1';
-function freshSave() { return { voix: 0, up: { speed: 0, magnet: 0, vital: 0, dmg: 0 }, best: {}, seen: {}, mute: false, wins: 0 }; }
+function freshSave() { return { voix: 0, up: { speed: 0, magnet: 0, vital: 0, dmg: 0 }, best: {}, top: {}, seen: {}, mute: false, wins: 0 }; }
 const save = (() => {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -106,6 +106,15 @@ const META = {
 };
 const META_COST = [30, 70, 130, 210, 320];
 
+// ───────── Score ─────────
+// Points par opposant dégagé, +10 pts par seconde tenue, et la Ferveur : un multiplicateur
+// qui monte de ×0,5 tous les 40 dégagés sans être touché (jusqu'à ×4) et retombe à ×1 au premier coup reçu.
+// Sans limite en Mandat infini : plus on tient, plus le score monte.
+const PTS = { troll: 10, skin: 20, chroniqueur: 50 }, BOSS_PTS = 2000, TIME_PTS = 10, WIN_PTS = 5000;
+const ferveur = () => 1 + Math.min(3, Math.floor(G.combo / 40) * 0.5);
+const fmtPts = n => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+function addScore(base) { G.score += base * ferveur(); }
+
 // Renforts ponctuels : une carte d'adhérent apparaît près de Jean-Luc ; la ramasser fait venir un allié 20 s.
 // Noms parodiques, comme pour les adversaires.
 const ALLIES = {
@@ -173,7 +182,7 @@ function startGame(mode) {
   P = { x: 0, y: 0, r: 14, face: 1, inv: 0, hp: 0, xp: 0, lvl: 1, next: xpNext(1), weapons: { verbe: 1 }, passives: {}, trail: 0 };
   G = {
     mode, time: 0, kills: 0, voix: 0, enemies: [], shots: [], eshots: [], pickups: [], zones: [], fx: [], fly: [], parts: [], texts: [],
-    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 50, bi: 0, bosses: bossPlan(mode), allies: [], nextCard: 35, stageCd: {}, charge: 0, lift: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
+    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 50, bi: 0, bosses: bossPlan(mode), score: 0, combo: 0, bossKills: 0, allies: [], nextCard: 35, stageCd: {}, charge: 0, lift: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
   };
   G.S = stats(); P.hp = G.S.maxHp;
   $('#hud').hidden = false;
@@ -216,7 +225,7 @@ function edgePos(extra = 60) {
 }
 function makeEnemy(type, x, y, hpMul = 1) {
   const d = ENEMIES[type], img = spr(type, d.scale);
-  const e = { type, d, x, y, hp: d.hp * hpMul, max: d.hp * hpMul, kx: 0, ky: 0, flash: 0, slow: 0, hcd: 0, ai: rnd(1.5, 2.5), dash: 0, dm: d.boss ? 1 : 1 + G.time / 150, sm: MODES[G.mode].dur ? 1 : 1 + Math.max(0, G.time - 300) / 600, img, w: img.width, h: img.height, dead: false };
+  const e = { type, d, x, y, hp: d.hp * hpMul, max: d.hp * hpMul, kx: 0, ky: 0, flash: 0, slow: 0, hcd: 0, ai: rnd(1.5, 2.5), dash: 0, dm: d.boss ? 1 : 1 + G.time / (G.mode === 'campagne' ? 115 : 150), sm: MODES[G.mode].dur ? 1 : 1 + Math.max(0, G.time - 300) / 600, img, w: img.width, h: img.height, dead: false };
   G.enemies.push(e);
   save.seen[type] = 1;
   return e;
@@ -304,6 +313,9 @@ function degage(e) {
   for (let i = 0; i < (e.d.boss ? 40 : 6); i++) {
     G.parts.push({ x: e.x, y: e.y, vx: rnd(-160, 160), vy: rnd(-220, 40), t: rnd(0.4, 0.9), c: pick(['#ff2d3b', '#ffc93c', '#22e3ff', '#ff4fa3', '#fff6e9']), s: rnd(2, 4) });
   }
+  G.combo++;
+  if (e.d.boss) G.bossKills++;
+  addScore(e.d.boss ? BOSS_PTS * (1 + 0.25 * (G.bossKills - 1)) : PTS[e.type] || 10);
   if (e.d.boss) {
     drop(e.x, e.y, 'urne');
     for (let i = 0; i < 12; i++) drop(e.x + rnd(-60, 60), e.y + rnd(-60, 60), 'b5');
@@ -318,6 +330,8 @@ function degage(e) {
   }
 }
 function hurtPlayer(d) {
+  if (G.combo >= 40) addText(P.x, P.y - 70, 'FERVEUR PERDUE', '#a99bc9', 1, 8);
+  G.combo = 0;
   P.hp -= d; P.inv = 0.55; G.shake = 0.22;
   sfx('hurt'); vibrate(35);
   if (G.time - G.lastQuote > 8) { G.lastQuote = G.time; addText(P.x, P.y - 44, 'LA REPUBLIQUE, C\'EST MOI !', '#ffc93c', 1.6, 9); }
@@ -469,6 +483,7 @@ const joy = { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0 };
 
 function step(dt) {
   const S = G.S, t = (G.time += dt);
+  G.score += TIME_PTS * dt;
   const M = MODES[G.mode];
 
   // Boss
@@ -476,7 +491,7 @@ function step(dt) {
     // Boss plus légers en Meeting éclair (trois boss en 2 min 30) et en début de campagne, plus costauds ensuite.
     while (G.bi < G.bosses.length && t >= G.bosses[G.bi][0]) {
       const k = G.bosses[G.bi][1];
-      spawnBoss(k, M.dur <= 180 ? (k === 'magnat' ? 0.85 : 0.6) : t < 200 ? 0.8 : 1 + (t - 200) / 400); G.bi++;
+      spawnBoss(k, M.dur <= 180 ? (k === 'magnat' ? 0.85 : 0.6) : t < 200 ? 0.9 : 1 + (t - 200) / 260); G.bi++;
     }
   } else if (t >= (G.bi + 1) * 90) {
     const cyc = ['bardelune', 'lezard', 'zemoir', 'retaillo', 'lapeine', 'magnat'];
@@ -484,8 +499,9 @@ function step(dt) {
   }
   // Essaims
   // En Mandat infini, la difficulté s'emballe après 5 minutes.
-  const hpMul = 1 + t / 170 + (M.dur ? 0 : Math.pow(Math.max(0, t - 300) / 200, 2));
-  G.spawnAcc += dt * Math.min(0.7 + t / 22, M.dur ? 15 : 18);
+  const hard = G.mode === 'campagne';
+  const hpMul = (1 + t / 170) * (hard ? 1 + t / 900 : 1) + (M.dur ? 0 : Math.pow(Math.max(0, t - 300) / 200, 2));
+  G.spawnAcc += dt * Math.min(0.7 + t / 22, hard ? 18 : M.dur ? 15 : 18);
   const cap = M.dur ? 380 : Math.min(620, 380 + Math.max(0, t - 300) / 2);
   while (G.spawnAcc >= 1) { G.spawnAcc--; if (G.enemies.length < cap) spawnMob(t, hpMul); }
   if (t >= G.nextWave) { G.nextWave += 35; ring('troll', 18 + Math.floor(t / 35) * 3, hpMul); }
@@ -720,13 +736,22 @@ function endGame(win) {
   G.over = true; G.modal = 'end';
   const gain = Math.floor(G.voix / 5);
   save.voix += gain;
+  if (win) G.score += WIN_PTS + Math.round(P.hp) * 20;
+  const score = Math.floor(G.score);
   if (G.time > (save.best[G.mode] || 0)) save.best[G.mode] = Math.floor(G.time);
+  save.top = save.top || {};
+  const top = save.top[G.mode] = save.top[G.mode] || [];
+  const entry = { s: score, t: Math.floor(G.time), k: G.kills, d: new Date().toISOString().slice(0, 10) };
+  top.push(entry); top.sort((a, b) => b.s - a.s); top.length = Math.min(top.length, 5);
+  const rank = top.indexOf(entry);
   if (win) save.wins++;
   persist();
   sfx(win ? 'win' : 'lose'); vibrate(win ? [60, 40, 60, 40, 120] : 200);
   $('#endTitle').textContent = win ? 'VICTOIRE !' : 'FIN DE CAMPAGNE';
   $('#endSub').textContent = win ? 'Le Magnat est zappé. La 6e République est proclamée.' : 'Jean-Luc est à court d’arguments… pour cette fois.';
   $('#endGrade').textContent = grade(win, G.time);
+  $('#endScore').innerHTML = `<b>${fmtPts(score)}</b> PTS${rank === 0 && top.length > 1 ? '<em>NOUVEAU RECORD !</em>' : ''}`;
+  $('#endTop').innerHTML = top.map((r, i) => `<li class="${r === entry ? 'me' : ''}"><span>${i + 1}.</span><b>${fmtPts(r.s)}</b><span>${fmt(r.t)}</span><span>${r.d.slice(8, 10)}/${r.d.slice(5, 7)}</span></li>`).join('');
   $('#endStats').innerHTML = `<li><b>${fmt(G.time)}</b>tenu</li><li><b>${G.kills}</b>dégagés</li><li><b>${P.lvl}</b>niveau</li><li><b>+${gain}</b>voix au QG</li>`;
   $('#levelup').hidden = true; $('#pause').hidden = true;
   $('#end').hidden = false;
@@ -934,6 +959,9 @@ function hud() {
   setText('#time', fmt(G.time));
   setText('#kills', `${G.kills} DEGAGES`);
   setText('#voix', `${G.voix} VOIX`);
+  setText('#score', `${fmtPts(G.score)} PTS`);
+  const fv = ferveur();
+  setText('#ferveur', fv > 1 ? `FERVEUR ×${String(fv).replace('.', ',')}` : '');
   const boss = G.enemies.find(e => e.d.boss && !e.dead);
   $('#boss').hidden = !boss;
   if (boss) { setText('#bossName', noAcc(boss.d.name).toUpperCase()); $('#bossbar').style.width = `${clamp(boss.hp / boss.max, 0, 1) * 100}%`; }
@@ -953,7 +981,7 @@ function banner(a, b) {
 function hideAll() { document.querySelectorAll('.screen').forEach(s => s.hidden = true); }
 function showMenu() {
   hideAll(); G = null; $('#hud').hidden = true;
-  for (const m in MODES) { const b = save.best[m]; $(`#best-${m}`).textContent = b ? `Record : ${fmt(b)}.` : ''; }
+  for (const m in MODES) { const r = (save.top || {})[m]?.[0], b = save.best[m]; $(`#best-${m}`).textContent = r ? `Record : ${fmtPts(r.s)} pts · ${fmt(r.t)}.` : b ? `Record : ${fmt(b)}.` : ''; }
   $('#menuVoix').textContent = `${save.voix} VOIX AU QG`;
   $('#menu').hidden = false;
 }

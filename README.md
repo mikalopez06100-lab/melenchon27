@@ -49,3 +49,11 @@ Repères au 4 décembre 2026, 16 parties par profil :
 - Les défaites viennent presque toujours d'un Verbe resté bas niveau avec des armes de contact (Aura, Fureur).
 
 Limite connue : l'habileté du bot change peu le résultat. Le bot esquive avec une vision parfaite à 360°, ce qu'un pouce sur un écran de téléphone ne fait pas. Les chiffres donnent des tendances ; seule une partie au doigt sur iPhone tranche.
+
+## Score
+
+- Opposant dégagé : Troll 10, Crâne Rasé 20, Chroniqueur 50 ; boss 2 000 (+25 % pour chaque boss suivant de la partie).
+- +10 points par seconde tenue.
+- Ferveur : ×0,5 tous les 40 dégagés sans être touché, jusqu'à ×4 ; retombe à ×1 au premier coup reçu.
+- Victoire en campagne : +5 000 et +20 par PV restant.
+- Pas de plafond en Mandat infini. Les 5 meilleurs scores de chaque mode sont gardés sur l'appareil.

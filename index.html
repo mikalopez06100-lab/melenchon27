@@ -92,6 +92,16 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
 
 /* fin */
 #endGrade{display:inline-block;font-family:'Press Start 2P';font-size:10px;color:var(--nuit);background:var(--or);padding:8px 10px;margin:6px 0 16px;line-height:1.5}
+#score{color:#fff;font-size:11px}
+#ferveur{color:var(--rose);animation:blink .5s steps(2) infinite}
+@keyframes blink{50%{opacity:.55}}
+#endScore{font-family:'Press Start 2P';font-size:11px;color:var(--or);margin:10px 0}
+#endScore b{font-size:22px;color:#fff;text-shadow:2px 2px 0 var(--rouge)}
+#endScore em{display:block;font-style:normal;color:var(--rose);margin-top:8px;animation:blink .5s steps(2) infinite}
+#endTop{list-style:none;margin-bottom:12px;font-family:'Press Start 2P';font-size:9px}
+#endTop li{display:grid;grid-template-columns:2.2em 1fr auto auto;gap:14px;padding:5px 8px;color:var(--muted);text-align:left}
+#endTop li b{color:#fff;font-weight:normal}
+#endTop li.me{background:var(--aub);color:var(--or)}
 #endStats{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 #endStats li{background:var(--aub);border:2px solid #34195e;padding:10px;color:var(--muted)}
 #endStats b{display:block;font-family:'Press Start 2P';font-size:14px;color:#fff;margin-bottom:6px}
@@ -124,6 +134,7 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
     <span id="time">00:00</span>
     <span><button class="hbtn" id="bMute" aria-label="Son">♪</button><button class="hbtn" id="bPause" aria-label="Pause">II</button></span>
   </div>
+  <div class="hrow2"><span id="score">0 PTS</span><span id="ferveur"></span></div>
   <div class="hrow2"><span id="kills">0 DEGAGES</span><span id="voix">0 VOIX</span></div>
   <div id="slots"></div>
   <div id="boss" hidden><span id="bossName"></span><div><i id="bossbar"></i></div></div>
@@ -181,7 +192,10 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
     <h2 id="endTitle">FIN DE CAMPAGNE</h2>
     <p class="sub" id="endSub"></p>
     <div id="endGrade"></div>
+    <div id="endScore"></div>
     <ul id="endStats"></ul>
+    <p class="px" style="font-size:8px;color:var(--muted);margin:6px 0">TES MEILLEURS SCORES</p>
+    <ol id="endTop"></ol>
     <button class="big hot" id="bAgain">REJOUER</button>
     <button class="big" id="bMenu">MENU</button>
   </div>
