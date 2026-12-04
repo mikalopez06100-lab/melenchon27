@@ -155,7 +155,7 @@ const QUIPS = {
   jlmBoss: ['UN DE MOINS !', 'AU SUIVANT !', 'ET UN DEGAGE DE PLUS !', 'ILS SONT TOUS PAREILS !', 'LE PEUPLE A PARLE !'],
 };
 function say(ent, text, T = 2.2, col = '#140c1c') {
-  if (G.bubbles.length >= 5 && !ent.d?.boss && ent !== P) return;
+  if (G.bubbles.length >= 3 && !ent.d?.boss && ent !== P) return;
   G.bubbles = G.bubbles.filter(b => b.ent !== ent);
   G.bubbles.push({ ent, s: text, t: T, T, col });
 }
@@ -415,7 +415,7 @@ function bossAI(e, dt, ux, uy) {
           const hw = VW / ZOOM / 2 - 40, hh = VH / ZOOM / 2 - 60;
           const fan = G.enemies.find(c => c.type === 'chroniqueur' && !c.dead && Math.abs(c.x - P.x) < hw && Math.abs(c.y - P.y) < hh);
           if (fan) say(fan, 'MAIS OU TROUVE-T-IL TOUTE CETTE ENERGIE ?', 2.6);
-          else addText(e.x, e.y - e.h / 2 - 34, 'MAIS OU TROUVE-T-IL TOUTE CETTE ENERGIE ?', '#ff4fa3', 2.4, 8);
+          else say({ get x() { return e.x; }, get y() { return e.y - 40; }, get dead() { return e.dead; }, h: e.h, d: { boss: true } }, 'MAIS OU TROUVE-T-IL TOUTE CETTE ENERGIE ?', 2.6, '#b0186a');
         }
       }
       break;
@@ -1075,20 +1075,12 @@ function render() {
     ctx.drawImage(f.img, -f.img.width / 2, -f.img.height / 2); ctx.restore();
   }
   for (const p of G.parts) { ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.s, p.s); }
-  ctx.font = '7px "Press Start 2P"'; ctx.textAlign = 'center';
-  for (const b of G.bubbles) {
-    const ent = b.ent, h = ent === P ? 80 : ent.h || (ent.img && ent.img.height) || 50, bx = ent.x, by = ent.y - h / 2 - (ent === P ? G.lift : 0) - 14;
-    const w = ctx.measureText(b.s).width + 12, a = clamp(b.t / b.T * 4, 0, 1);
-    ctx.globalAlpha = a;
-    ctx.fillStyle = '#140c1c'; ctx.fillRect(bx - w / 2 - 2, by - 14, w + 4, 18);
-    ctx.fillStyle = ent === P ? '#ffc93c' : ent.d && ent.d.boss ? '#fff6e9' : '#e9dcff'; ctx.fillRect(bx - w / 2, by - 12, w, 14);
-    ctx.beginPath(); ctx.moveTo(bx - 4, by + 2); ctx.lineTo(bx + 4, by + 2); ctx.lineTo(bx, by + 8); ctx.fill();
-    ctx.fillStyle = '#140c1c'; ctx.fillText(b.s, bx, by - 2);
-  }
-  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center';
   for (const x of G.texts) {
     ctx.globalAlpha = clamp(x.t / x.T * 2, 0, 1);
-    ctx.font = `${x.size}px "Press Start 2P"`;
+    // Les petits chiffres de dégâts restent discrets ; les mots doivent rester lisibles sur téléphone.
+    const word = !/^[-+]?\d/.test(x.s);
+    ctx.font = `${word ? Math.max(x.size, 9 / ZOOM) : x.size}px "Press Start 2P"`;
     ctx.fillStyle = '#140c1c'; ctx.fillText(x.s, x.x + 1, x.y + 1);
     ctx.fillStyle = x.c; ctx.fillText(x.s, x.x, x.y);
   }
@@ -1096,6 +1088,7 @@ function render() {
 
   // Joystick (écran)
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawBubbles(sx, sy);
   if (!G.modal) {
     const card = G.pickups.find(p => p.k === 'carte');
     if (card) edgeArrow(card.x, card.y, '#ff4fa3', 'RENFORT');
@@ -1109,6 +1102,48 @@ function render() {
     ctx.fillStyle = 'rgba(34,227,255,0.55)';
     ctx.beginPath(); ctx.arc(joy.ox + joy.dx, joy.oy + joy.dy, 22, 0, TAU); ctx.fill();
   }
+}
+
+// Bulles de dialogue : dessinées en coordonnées écran pour garder une taille lisible
+// quel que soit le zoom, coupées sur plusieurs lignes et empilées sans se chevaucher.
+const BUB_FONT = 10, BUB_LH = 14;
+function wrapText(s, maxW) {
+  const out = []; let line = '';
+  for (const w of s.split(' ')) {
+    const t = line ? line + ' ' + w : w;
+    if (line && ctx.measureText(t).width > maxW) { out.push(line); line = w; } else line = t;
+  }
+  if (line) out.push(line);
+  return out;
+}
+function drawBubbles(sx, sy) {
+  ctx.font = `${BUB_FONT}px "Press Start 2P"`; ctx.textAlign = 'center';
+  const maxW = Math.min(VW * 0.62, 250), placed = [];
+  const list = G.bubbles.map(b => {
+    const ent = b.ent, h = ent === P ? 80 : ent.h || (ent.img && ent.img.height) || 50;
+    const ax = VW / 2 + sx + (ent.x - P.x) * ZOOM, ay = VH / 2 + sy + (ent.y - h / 2 - (ent === P ? G.lift : 0) - P.y) * ZOOM - 6;
+    const lines = wrapText(b.s, maxW), w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 14, hh = lines.length * BUB_LH + 8;
+    return { b, ent, ax, ay, lines, w, hh };
+  }).sort((a, c) => (c.ent === P) - (a.ent === P) || c.ay - a.ay);
+  for (const q of list) {
+    let x = clamp(q.ax, q.w / 2 + 6, VW - q.w / 2 - 6), y = q.ay - 8 - q.hh; // y = haut de la bulle
+    for (let k = 0; k < 6; k++) {
+      const hit = placed.find(r => Math.abs(r.x - x) < (r.w + q.w) / 2 + 4 && y < r.y + r.h + 4 && y + q.hh + 4 > r.y);
+      if (!hit) break;
+      y = hit.y - q.hh - 4;
+    }
+    y = Math.max(y, 50);
+    placed.push({ x, y, w: q.w, h: q.hh });
+    ctx.globalAlpha = clamp(q.b.t / q.b.T * 4, 0, 1);
+    const fill = q.ent === P ? '#ffc93c' : q.ent.d && q.ent.d.boss ? '#fff6e9' : '#e9dcff';
+    ctx.fillStyle = '#140c1c'; ctx.fillRect(x - q.w / 2 - 2, y - 2, q.w + 4, q.hh + 4);
+    ctx.fillStyle = fill; ctx.fillRect(x - q.w / 2, y, q.w, q.hh);
+    const tx = clamp(q.ax, x - q.w / 2 + 8, x + q.w / 2 - 8);
+    if (q.ay - (y + q.hh) < 40) { ctx.beginPath(); ctx.moveTo(tx - 5, y + q.hh); ctx.lineTo(tx + 5, y + q.hh); ctx.lineTo(tx, Math.min(q.ay, y + q.hh + 8)); ctx.fill(); }
+    ctx.fillStyle = q.b.col || '#140c1c';
+    q.lines.forEach((l, i) => ctx.fillText(l, x, y + 4 + BUB_FONT + i * BUB_LH));
+  }
+  ctx.globalAlpha = 1;
 }
 
 // Sandwich de soin (pain, jambon, salade) dessiné en pixels
