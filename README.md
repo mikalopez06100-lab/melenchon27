@@ -57,3 +57,11 @@ Limite connue : l'habileté du bot change peu le résultat. Le bot esquive avec 
 - Ferveur : ×0,5 tous les 40 dégagés sans être touché, jusqu'à ×4 ; retombe à ×1 au premier coup reçu.
 - Victoire en campagne : +5 000 et +20 par PV restant.
 - Pas de plafond en Mandat infini. Les 5 meilleurs scores de chaque mode sont gardés sur l'appareil.
+
+## Classement en ligne
+
+Table `m27_scores` dans le projet Supabase MasterPromptProject. Le navigateur n'y touche jamais directement : il appelle deux fonctions avec la clé publishable.
+- `m27_submit(pseudo, mode, score, duree, degages)` renvoie le rang. Refuse un score incohérent avec la durée et les dégagés, plus de 3 envois par pseudo et par minute, plus de 300 envois par minute au total.
+- `m27_top(mode)` renvoie le top 20 (meilleur score de chaque pseudo).
+
+Ces garde-fous gênent la triche grossière, pas un tricheur déterminé : un score peut être forgé à la main. Pour retirer une ligne : `delete from m27_scores where id = …` dans l'éditeur SQL de Supabase.

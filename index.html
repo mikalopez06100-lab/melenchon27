@@ -102,6 +102,18 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
 #endTop li{display:grid;grid-template-columns:2.2em 1fr auto auto;gap:14px;padding:5px 8px;color:var(--muted);text-align:left}
 #endTop li b{color:#fff;font-weight:normal}
 #endTop li.me{background:var(--aub);color:var(--or)}
+#lbSendBox{margin:0 0 12px}
+#pseudo{width:100%;font-family:'Press Start 2P';font-size:13px;padding:12px;margin-bottom:8px;background:#000;color:#fff;border:2px solid var(--cyan);text-align:center;text-transform:uppercase;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#lbMsg{font-size:17px;color:var(--or);min-height:1.2em}
+#bSend:disabled{opacity:.6}
+#lbTabs{display:flex;gap:6px;margin-bottom:10px}
+#lbTabs button{flex:1;padding:10px 0;font-size:9px;border:2px solid #34195e;color:var(--muted)}
+#lbTabs button.on{border-color:var(--or);color:var(--or)}
+#lbList{list-style:none;margin-bottom:14px;font-family:'Press Start 2P';font-size:9px;min-height:120px}
+#lbList li{display:grid;grid-template-columns:2.6em 1fr auto 4.2em;gap:10px;padding:7px 8px;color:var(--muted);text-align:left;border-bottom:1px solid #2a1450}
+#lbList li b{color:#fff;font-weight:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lbList li.me{background:var(--aub);color:var(--or)}
+#lbList li.info{display:block;text-align:center;border:0;padding:30px 0}
 #endStats{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 #endStats li{background:var(--aub);border:2px solid #34195e;padding:10px;color:var(--muted)}
 #endStats b{display:block;font-family:'Press Start 2P';font-size:14px;color:#fff;margin-bottom:6px}
@@ -157,7 +169,7 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
       <button class="big" id="bQG">QG DE CAMPAGNE</button>
       <button class="big" id="bCodex">BESTIAIRE</button>
     </div>
-    <div class="row"><button class="big muteBtn">SON : OUI</button></div>
+    <div class="row"><button class="big" id="bLb">CLASSEMENT</button><button class="big muteBtn">SON : OUI</button></div>
     <p class="px" id="menuVoix" style="font-size:9px;color:var(--or);margin-top:6px"></p>
     <p class="hint" id="installHint" hidden style="color:var(--or)">Pour l'installer sur l'iPhone : bouton Partager de Safari, puis « Sur l'écran d'accueil ».</p>
     <p class="hint">Sur une estrade, reste 1 s pour faire un discours · ramasse les cartes rouges pour appeler un renfort</p>
@@ -196,6 +208,11 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
     <ul id="endStats"></ul>
     <p class="px" style="font-size:8px;color:var(--muted);margin:6px 0">TES MEILLEURS SCORES</p>
     <ol id="endTop"></ol>
+    <div id="lbSendBox">
+      <input id="pseudo" maxlength="16" placeholder="TON PSEUDO" autocomplete="nickname" autocapitalize="characters" enterkeyhint="send">
+      <button class="big" id="bSend">ENVOYER AU CLASSEMENT</button>
+      <p id="lbMsg"></p>
+    </div>
     <button class="big hot" id="bAgain">REJOUER</button>
     <button class="big" id="bMenu">MENU</button>
   </div>
@@ -213,6 +230,16 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
 </section>
 
 <!-- BESTIAIRE -->
+<section class="screen" id="lb" hidden>
+  <div class="panel">
+    <h2>CLASSEMENT</h2>
+    <p class="sub">Le meilleur score de chaque pseudo, tous joueurs confondus.</p>
+    <div id="lbTabs"><button data-lb="infini">INFINI</button><button data-lb="campagne">CAMPAGNE</button><button data-lb="eclair">ECLAIR</button></div>
+    <ol id="lbList"></ol>
+    <button class="big back">RETOUR</button>
+  </div>
+</section>
+
 <section class="screen" id="codex" hidden>
   <div class="panel">
     <h2>BESTIAIRE</h2>
