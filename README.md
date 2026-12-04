@@ -36,11 +36,16 @@ Zéro dépendance, zéro build. Les sprites de `sprites.js` sont pensés pour ê
 
 ## Équilibrage
 
-`tools/bot.js` fait jouer un bot en accéléré dans le navigateur (il s'écarte des ennemis proches et ramasse les voix). Sur la page du jeu, dans la console :
+`tools/bot.js` fait jouer un bot en accéléré dans le navigateur. Il bouge toujours à pleine vitesse, comme un humain ; l'habileté règle son temps de réaction (0,1 à 0,5 s) et son erreur de direction (5° à 50°). Sur la page du jeu, dans la console :
 
 ```js
 const s = document.createElement('script'); s.src = 'tools/bot.js'; document.body.append(s);
-botReport('eclair', 4, 0.6)   // mode, nombre de parties, habileté (0 à 1)
+botReport('eclair', 8, 0.5, 'smart')   // mode, parties, habileté (0 à 1), choix des cartes ('smart' ou 'random')
 ```
 
-Repères au 4 décembre 2026 (habileté 0.6, joueur moyen qui reste au contact) : environ une victoire sur deux en Meeting éclair (3:20 à 4:00), une sur deux en Campagne complète, et un Mandat infini qui se termine entre 6 et 17 minutes.
+Repères au 4 décembre 2026, 16 parties par profil :
+- Meeting éclair : 13 à 14 victoires sur 16 quel que soit le profil, parties de 3:20 à 4:00.
+- Campagne complète : environ 1 victoire sur 2 ; les défaites tombent surtout vers 3:30-4:00 (arrivée de Zémoir avec un build pas encore monté).
+- Les défaites viennent presque toujours d'un Verbe resté bas niveau avec des armes de contact (Aura, Fureur).
+
+Limite connue : l'habileté du bot change peu le résultat. Le bot esquive avec une vision parfaite à 360°, ce qu'un pouce sur un écran de téléphone ne fait pas. Les chiffres donnent des tendances ; seule une partie au doigt sur iPhone tranche.

@@ -175,7 +175,7 @@ function edgePos(extra = 60) {
 }
 function makeEnemy(type, x, y, hpMul = 1) {
   const d = ENEMIES[type], img = spr(type, d.scale);
-  const e = { type, d, x, y, hp: d.hp * hpMul, max: d.hp * hpMul, kx: 0, ky: 0, flash: 0, slow: 0, hcd: 0, ai: rnd(1.5, 2.5), dash: 0, dm: d.boss ? 1 : 1 + G.time / 240, sm: MODES[G.mode].dur ? 1 : 1 + Math.max(0, G.time - 300) / 600, img, w: img.width, h: img.height, dead: false };
+  const e = { type, d, x, y, hp: d.hp * hpMul, max: d.hp * hpMul, kx: 0, ky: 0, flash: 0, slow: 0, hcd: 0, ai: rnd(1.5, 2.5), dash: 0, dm: d.boss ? 1 : 1 + G.time / 150, sm: MODES[G.mode].dur ? 1 : 1 + Math.max(0, G.time - 300) / 600, img, w: img.width, h: img.height, dead: false };
   G.enemies.push(e);
   save.seen[type] = 1;
   return e;
@@ -275,7 +275,7 @@ const WEAP = {
     if (G.wt.verbe > 0) return;
     const tgt = nearest(P.x, P.y, 640) || nearBoss(820);
     if (!tgt) { G.wt.verbe = 0.1; return; }
-    G.wt.verbe = (0.8 - 0.06 * (L - 1)) * S.cdMul;
+    G.wt.verbe = (0.62 - 0.05 * (L - 1)) * S.cdMul;
     const n = [1, 2, 2, 3, 4, 5][L - 1], boss = nearBoss(820);
     const nb = boss ? Math.ceil(n / 2) : 0, aim = e => Math.atan2(e.y - P.y, e.x - P.x);
     for (let i = 0; i < n; i++) {
@@ -300,13 +300,13 @@ const WEAP = {
     }
   },
   aura(L) {
-    const R = 55 + 13 * L, slow = 0.35 + 0.04 * (L - 1), tick = G.wt.aura <= 0;
+    const R = 62 + 14 * L, slow = 0.35 + 0.04 * (L - 1), tick = G.wt.aura <= 0;
     G.auraR = R;
     if (tick) G.wt.aura = 0.4;
     query(P.x, P.y, R, e => {
       if (e.dead || Math.hypot(e.x - P.x, e.y - P.y) > R + e.d.r * 0.5) return;
       e.slow = Math.max(e.slow, slow);
-      if (tick) hurt(e, 3 + 1.6 * L, 0, 0, true);
+      if (tick) hurt(e, 4 + 2.2 * L, 0, 0, true);
     });
   },
   tract(L, S) {
@@ -334,7 +334,7 @@ const WEAP = {
   fureur(L, S) {
     if (G.wt.fureur > 0) return;
     G.wt.fureur = (1.45 - 0.09 * L) * S.cdMul;
-    const W = 130 + 12 * L, H = 56, dmg = 16 + 6 * L;
+    const W = 150 + 14 * L, H = 64, dmg = 18 + 7 * L;
     for (const f of (L >= 2 ? [P.face, -P.face] : [P.face])) {
       G.fx.push({ k: 'wave', f, w: W, h: H, t: 0.22, T: 0.22 });
       query(P.x + f * W / 2, P.y, W / 2 + 10, e => {
@@ -365,8 +365,8 @@ function step(dt) {
   }
   // Essaims
   // En Mandat infini, la difficulté s'emballe après 5 minutes.
-  const hpMul = 1 + t / 200 + (M.dur ? 0 : Math.pow(Math.max(0, t - 300) / 200, 2));
-  G.spawnAcc += dt * Math.min(0.7 + t / 26, M.dur ? 11 : 18);
+  const hpMul = 1 + t / 170 + (M.dur ? 0 : Math.pow(Math.max(0, t - 300) / 200, 2));
+  G.spawnAcc += dt * Math.min(0.7 + t / 22, M.dur ? 15 : 18);
   const cap = M.dur ? 380 : Math.min(620, 380 + Math.max(0, t - 300) / 2);
   while (G.spawnAcc >= 1) { G.spawnAcc--; if (G.enemies.length < cap) spawnMob(t, hpMul); }
   if (t >= G.nextWave) { G.nextWave += 35; ring('troll', 18 + Math.floor(t / 35) * 3, hpMul); }
@@ -392,6 +392,8 @@ function step(dt) {
     if (e.dead) continue;
     const dx = P.x - e.x, dy = P.y - e.y, dist = Math.hypot(dx, dy) || 1;
     let sp = e.d.speed * e.sm * (1 - e.slow); e.slow = 0;
+    // Un boss semé hors écran revient vite : on ne peut pas le laisser derrière soi.
+    if (e.d.boss && dist > far * 0.55) sp *= 2.6;
     if (e.dash > 0) { e.dash -= dt; sp *= 2.3; }
     e.x += dx / dist * sp * dt + e.kx * dt; e.y += dy / dist * sp * dt + e.ky * dt;
     e.kx *= dec; e.ky *= dec; e.flash -= dt; e.hcd -= dt;
@@ -492,6 +494,8 @@ function choices() {
   for (const id in WEAPONS) { const L = P.weapons[id]; if (L) { if (L < 6) pool.push({ t: 'w', id, L: L + 1, w: 3 }); } else if (wk.length < 4) pool.push({ t: 'w', id, L: 1, w: 2 }); }
   for (const id in PASSIVES) { const L = P.passives[id]; if (L) { if (L < 5) pool.push({ t: 'p', id, L: L + 1, w: 2 }); } else if (pk.length < 4) pool.push({ t: 'p', id, L: 1, w: 1.5 }); }
   const out = [];
+  // Premier niveau : deux nouvelles armes garanties, pour éviter les départs sans issue.
+  if (P.lvl <= 2 && wk.length === 1) for (let k = 0; k < 2; k++) { const nw = pool.filter(o => o.t === 'w' && o.L === 1); if (nw.length) { const o = pick(nw); out.push(o); pool.splice(pool.indexOf(o), 1); } }
   while (out.length < 3 && pool.length) {
     let r = Math.random() * pool.reduce((s, o) => s + o.w, 0), i = 0;
     for (; i < pool.length - 1; i++) { r -= pool[i].w; if (r <= 0) break; }
