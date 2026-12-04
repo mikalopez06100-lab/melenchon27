@@ -279,6 +279,9 @@ const ALLIES = {
   bompart: { name: 'Manu Bompart', role: 'Le Stratège : tire des notes de synthèse en rafale.', cry: 'ON A UN PLAN !', say: ['J AI UN TABLEUR POUR CA', 'TOUT EST CHIFFRE !', 'NOTE DE SYNTHESE !', 'C ETAIT PREVU'] },
   panache: { name: 'Mathilde Panache', role: 'La Présidente de groupe : motion de censure autour d’elle.', cry: 'MOTION DE CENSURE !', say: ['RAPPEL AU REGLEMENT !', 'ON DEPOSE UN AMENDEMENT', 'A L ASSEMBLEE !', 'SUSPENSION DE SEANCE !'] },
   boyart: { name: 'Louis Boyart', role: 'Le Benjamin : fonce dans le tas.', cry: 'ON LACHE RIEN !', say: ['EN DIRECT SUR MON STREAM !', 'LA JEUNESSE EST LA !', 'CHAUD DEVANT !', 'J ARRIVE !'] },
+  hassane: { name: 'Rima Hassane', role: 'L’Eurodéputée : des threads interminables qui transpercent tout, de très loin.', cry: 'EN DIRECT DE STRASBOURG !', say: ['THREAD 1/47', 'JE SERAI SUR TOUS LES PLATEAUX', 'AU PARLEMENT EUROPEEN !', 'ON NE ME FERA PAS TAIRE', 'ABONNEZ-VOUS A MON THREAD'] },
+  coquerelle: { name: 'Éric Coquerelle', role: 'Le Grand Argentier : redistribue des PV à Jean-Luc et taxe les opposants autour.', cry: 'ON VA TAXER !', say: ['TAXONS LES SUPERPROFITS !', 'MOI, J AI LU LE BUDGET', 'COMMISSION DES FINANCES !', 'ARTICLE 40 MON OEIL', 'REDISTRIBUTION !'] },
+  chicoree: { name: 'Sophia Chicorée', role: 'La Communicante : ses éléments de langage ralentissent tous les opposants autour.', cry: 'ELEMENTS DE LANGAGE !', say: ['ON RESTE SUR LE MESSAGE', 'PLAN MEDIA ACTIVE', 'J AI LA VIDEO', 'CA VA FAIRE LE BUZZ', 'PAS DE COMMENTAIRE'] },
 };
 const ALLY_DUR = 22, CARD_EVERY = 30, CARD_LIFE = 18;
 
@@ -543,10 +546,10 @@ function discours(st) {
   if (n) addText(P.x, P.y - 52, `${n} DEGAGES`, '#22e3ff', 1.4, 9);
   G.shake = 0.35; sfx('win'); vibrate([60, 40, 60, 40, 120]);
 }
-function summonAlly() {
+function summonAlly(want) {
   const free = Object.keys(ALLIES).filter(id => !G.allies.some(a => a.type === id));
   if (!free.length) { G.allies.forEach(a => a.t = ALLY_DUR); return; }
-  const type = pick(free), d = ALLIES[type], img = spr(type, 2);
+  const type = free.includes(want) ? want : pick(free), d = ALLIES[type], img = spr(type, 2);
   G.allies.push({ type, d, img, x: P.x + rnd(-40, 40), y: P.y + 60, t: ALLY_DUR, cd: 0.5, dash: 0, vx: 0, vy: 0, hit: new Set(), face: 1, slot: G.allies.length });
   banner('RENFORT !', `${noAcc(d.name).toUpperCase()} REJOINT LE MEETING`);
   if (!save.allies) save.allies = {};
@@ -569,8 +572,24 @@ function updateAllies(dt) {
       if (d > 700) { a.x = tx; a.y = ty; }
       else if (d > 4) { const v = Math.min(d, 230 * dt * (d > 150 ? 2 : 1)); a.x += dx / d * v; a.y += dy / d * v; if (Math.abs(dx) > 3) a.face = Math.sign(dx); }
     }
+    // La Communicante ralentit en continu tout ce qui l'approche.
+    if (a.type === 'chicoree') query(a.x, a.y, 190, e => { if (!e.dead && Math.hypot(e.x - a.x, e.y - a.y) < 190) e.slow = Math.max(e.slow, e.d.boss ? 0.2 : 0.45); });
     if (a.cd > 0) continue;
-    if (a.type === 'bompart') {
+    if (a.type === 'hassane') {
+      const tgt = nearBoss(700) || nearest(a.x, a.y, 650);
+      a.cd = 0.9;
+      if (tgt) {
+        const ang = Math.atan2(tgt.y - a.y, tgt.x - a.x);
+        G.shots.push({ k: 'thread', txt: pick(['THREAD', '2/47', '3/47', 'RT', '#DIRECT']), ally: true, x: a.x, y: a.y - 8, vx: Math.cos(ang) * 600, vy: Math.sin(ang) * 600, life: 1.4, dmg: 9 * pw, pierce: 6, hit: new Set() });
+        a.face = Math.sign(tgt.x - a.x) || a.face;
+      }
+    } else if (a.type === 'coquerelle') {
+      a.cd = 2.5;
+      const gain = Math.min(4, G.S.maxHp - P.hp);
+      if (gain > 0) { P.hp += gain; addText(P.x, P.y - 60, '+' + Math.round(gain) + ' PV', '#7dff8a', 0.8, 8); }
+      query(a.x, a.y, 110, e => { if (!e.dead && Math.hypot(e.x - a.x, e.y - a.y) < 110 + e.d.r * 0.5) hurt(e, 14 * pw, 0, 0); });
+      G.fx.push({ k: 'ring', x: a.x, y: a.y, r: 110, t: 0.3, T: 0.3, c: '125,255,138' });
+    } else if (a.type === 'bompart') {
       const tgt = nearBoss(520) || nearest(a.x, a.y, 480);
       a.cd = 0.45;
       if (tgt) {
@@ -1066,7 +1085,8 @@ function render() {
   // Projectiles
   ctx.textAlign = 'center';
   for (const s of G.shots) {
-    if (s.k === 'verbe') { ctx.font = '16px "Press Start 2P"'; ctx.fillStyle = s.ally ? '#7d3cff' : '#ff2d3b'; ctx.fillText('!', s.x + 2, s.y + 8); ctx.fillStyle = s.ally ? '#22e3ff' : '#ffc93c'; ctx.fillText('!', s.x, s.y + 6); }
+    if (s.k === 'thread') { ctx.font = '9px "Press Start 2P"'; const w = s.txt.length * 9 + 6; ctx.fillStyle = '#22e3ff'; ctx.fillRect(s.x - w / 2, s.y - 9, w, 14); ctx.fillStyle = '#140c1c'; ctx.fillText(s.txt, s.x, s.y + 2); }
+    else if (s.k === 'verbe') { ctx.font = '16px "Press Start 2P"'; ctx.fillStyle = s.ally ? '#7d3cff' : '#ff2d3b'; ctx.fillText('!', s.x + 2, s.y + 8); ctx.fillStyle = s.ally ? '#22e3ff' : '#ffc93c'; ctx.fillText('!', s.x, s.y + 6); }
     else { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.fillStyle = '#fff6e9'; ctx.fillRect(-9, -6, 18, 12); ctx.fillStyle = '#ff2d3b'; ctx.fillRect(-6, -3, 12, 2); ctx.fillRect(-6, 1, 8, 2); ctx.restore(); }
   }
   ctx.font = '9px "Press Start 2P"';
@@ -1359,4 +1379,4 @@ showMenu();
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(frame));
 
 // Accès pour les tests automatisés
-window.M27 = { get G() { return G; }, get P() { return P; }, startGame, step, save };
+window.M27 = { get G() { return G; }, get P() { return P; }, startGame, step, save, summonAlly };
