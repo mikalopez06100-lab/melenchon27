@@ -22,9 +22,21 @@ function iosHaptic() {
   }
   hapticEl.click();
 }
-const vibrate = p => {
+// Android : chaque appel à navigator.vibrate annule la vibration en cours. Sans garde-fou,
+// le petit « bzz » d'un coup reçu ou d'une montée de niveau effaçait aussitôt la grosse
+// secousse de l'estrade. On ignore donc un motif plus court tant qu'un plus long tourne,
+// et on allonge les impulsions trop brèves (sous ~50 ms, beaucoup de moteurs ne réagissent pas).
+let vibEnd = 0, vibLen = 0;
+const vibrate = (p, force) => {
   try {
-    if (navigator.vibrate) navigator.vibrate(p);
+    if (save.novib && !force) return;
+    if (navigator.vibrate) {
+      const pat = (Array.isArray(p) ? p : [p]).map((d, i) => i % 2 ? d : Math.max(d, 55));
+      const len = pat.reduce((a, b) => a + b, 0), now = performance.now();
+      if (!force && now < vibEnd && len < vibLen) return;
+      vibEnd = now + len; vibLen = len;
+      navigator.vibrate(pat);
+    }
     else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
       // Un coup par impulsion du motif (au plus 3), espacés comme le motif.
       const pulses = Array.isArray(p) ? p.filter((_, i) => i % 2 === 0).slice(0, 3) : [p];
@@ -1265,6 +1277,8 @@ function togglePause() {
   if (G.modal === 'pause') { G.modal = null; $('#pause').hidden = true; }
   else { G.modal = 'pause'; $('#pause').hidden = false; }
 }
+const canVib = !!navigator.vibrate || /iPhone|iPad|iPod/.test(navigator.userAgent);
+function setVib(off) { save.novib = off; persist(); document.querySelectorAll('.vibBtn').forEach(b => b.textContent = !canVib ? 'VIBRATION : NON DISPO' : off ? 'VIBRATION : NON' : 'VIBRATION : OUI'); }
 function setMute(m) { save.mute = m; persist(); document.querySelectorAll('.muteBtn').forEach(b => b.textContent = m ? 'SON : NON' : 'SON : OUI'); $('#bMute').textContent = m ? '×' : '♪'; }
 
 // ───────── Entrées ─────────
@@ -1304,6 +1318,8 @@ $('#bName').onclick = setName;
 document.querySelectorAll('#lbTabs button').forEach(b => b.onclick = () => showLeaderboard(b.dataset.lb));
 document.querySelectorAll('.back').forEach(b => b.onclick = showMenu);
 document.querySelectorAll('.muteBtn').forEach(b => b.onclick = () => { audio(); setMute(!save.mute); });
+document.querySelectorAll('.vibBtn').forEach(b => b.onclick = () => { if (!canVib) return; setVib(!save.novib); if (!save.novib) vibrate([120, 60, 120], true); });
+setVib(!!save.novib);
 $('#bMute').onclick = () => { audio(); setMute(!save.mute); };
 $('#bPause').onclick = togglePause;
 $('#bResume').onclick = togglePause;
