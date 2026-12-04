@@ -149,7 +149,7 @@ footer{font-family:'Press Start 2P';font-size:9px;color:#5b4a85;text-align:cente
   <div class="stage">
     <canvas data-sp="troll" data-s="5"></canvas>
     <canvas data-sp="skin" data-s="6"></canvas>
-    <canvas data-sp="jlm" data-s="11" class="bob"></canvas>
+    <canvas data-sp="jlm" data-s="8" class="bob"></canvas>
     <canvas data-sp="chroniqueur" data-s="6"></canvas>
     <canvas data-sp="troll" data-s="5"></canvas>
   </div>
@@ -196,14 +196,14 @@ footer{font-family:'Press Start 2P';font-size:9px;color:#5b4a85;text-align:cente
     <div class="hero-row">
       <figure><canvas data-sp="jlm" data-s="1"></canvas><figcaption>×1</figcaption></figure>
       <figure><canvas data-sp="jlm" data-s="4"></canvas><figcaption>×4</figcaption></figure>
-      <figure><canvas data-sp="jlm" data-s="10"></canvas><figcaption>×10</figcaption></figure>
+      <figure><canvas data-sp="jlm" data-s="7"></canvas><figcaption>×7</figcaption></figure>
     </div>
   </div>
   <div class="card"><div class="lbl">VARIANTE HOLOGRAMME</div>
     <div class="hero-row" style="justify-content:center;background:radial-gradient(circle,#2a0d52,transparent 70%)">
-      <canvas data-sp="jlm" data-s="6" data-m="holo" style="opacity:.8"></canvas>
-      <canvas data-sp="jlm" data-s="10" data-m="holo"></canvas>
-      <canvas data-sp="jlm" data-s="6" data-m="holo" style="opacity:.8"></canvas>
+      <canvas data-sp="jlm" data-s="4" data-m="holo" style="opacity:.8"></canvas>
+      <canvas data-sp="jlm" data-s="7" data-m="holo"></canvas>
+      <canvas data-sp="jlm" data-s="4" data-m="holo" style="opacity:.8"></canvas>
     </div>
     <p style="margin-top:12px;color:var(--muted)">Réplique quand il est touché : <b style="color:var(--or)">« LA RÉPUBLIQUE, C'EST MOI ! »</b></p>
   </div>
@@ -321,11 +321,11 @@ document.querySelectorAll('canvas[data-sp]').forEach(c =>
   drawSprite(c, c.dataset.sp, +c.dataset.s || 6, c.dataset.m || 'normal'));
 // Icône : tête + col du héros, sans le bras levé
 (() => {
-  const full = drawSprite(document.createElement('canvas'), 'jlm', 7);
+  const full = drawSprite(document.createElement('canvas'), 'jlm', 6);
   const c = document.getElementById('iconHead');
-  c.width = 18 * 7; c.height = 16 * 7;
+  c.width = 21 * 6; c.height = 21 * 6;
   const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  x.drawImage(full, 1 * 7, 0, 18 * 7, 16 * 7, 0, 0, 18 * 7, 16 * 7);
+  x.drawImage(full, 0, 0, 21 * 6, 21 * 6, 0, 0, 21 * 6, 21 * 6);
 })();
 </script>
 </body>

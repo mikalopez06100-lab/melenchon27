@@ -6,6 +6,11 @@
 <meta name="theme-color" content="#0b0620">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mélenchon27">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="description" content="Mélenchon27 — jeu d'arcade parodique non officiel. Insoumis jusqu'au dernier pixel.">
 <title>Mélenchon27</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,10 +50,10 @@ button{font-family:'Press Start 2P';cursor:pointer;border:0;color:inherit;backgr
 @keyframes ban{0%{opacity:0;transform:scale(1.6)}8%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 
 /* ── Écrans ── */
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(20px + var(--st)) 16px calc(20px + var(--sb));
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:calc(20px + var(--st)) 16px calc(20px + var(--sb));
   background:rgba(11,6,32,.88);overflow-y:auto;touch-action:pan-y;text-align:center}
 .screen::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 4px)}
-.panel{width:100%;max-width:460px}
+.panel{width:100%;max-width:460px;margin:auto 0}
 h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3px 0 var(--rouge);margin-bottom:10px;line-height:1.4}
 .sub{color:var(--muted);margin-bottom:18px}
 .big{display:block;width:100%;padding:14px 12px;margin:10px 0;border:3px solid var(--cyan);background:var(--aub);font-size:12px;text-align:left;position:relative;box-shadow:4px 4px 0 #000}
@@ -143,6 +148,8 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
     </div>
     <div class="row"><button class="big muteBtn">SON : OUI</button></div>
     <p class="px" id="menuVoix" style="font-size:9px;color:var(--or);margin-top:6px"></p>
+    <p class="hint" id="installHint" hidden style="color:var(--or)">Pour l'installer sur l'iPhone : bouton Partager de Safari, puis « Sur l'écran d'accueil ».</p>
+    <p class="hint">Sur une estrade, reste 1 s pour faire un discours · ramasse les cartes rouges pour appeler un renfort</p>
     <p class="hint">Glisse le doigt n'importe où pour bouger · les armes tirent toutes seules · ZQSD ou flèches sur ordi</p>
     <p class="legal">Jeu parodique non officiel. Sans lien avec La France insoumise ni avec les personnalités caricaturées. · <a href="identite.html">Planche d'identité</a></p>
   </div>
@@ -152,7 +159,7 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
 <section class="screen" id="levelup" hidden>
   <div class="panel">
     <h2>NIVEAU SUPERIEUR !</h2>
-    <p class="sub">Choisis une amélioration</p>
+    <p class="sub">Choisis une nouveauté · le reste s’améliore tout seul</p>
     <div id="cards"></div>
   </div>
 </section>
@@ -203,6 +210,11 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
 
 <script src="sprites.js"></script>
 <script src="game.js"></script>
-<script>drawSprite(document.getElementById('heroMenu'), 'jlm', 5);</script>
+<script>
+drawSprite(document.getElementById('heroMenu'), 'jlm', 4);
+const standalone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone) document.getElementById('installHint').hidden = false;
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
 </body>
 </html>

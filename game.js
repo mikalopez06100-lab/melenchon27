@@ -104,6 +104,34 @@ const META = {
 };
 const META_COST = [30, 70, 130, 210, 320];
 
+// Renforts ponctuels : une carte d'adhérent apparaît près de Jean-Luc ; la ramasser fait venir un allié 20 s.
+// Noms parodiques, comme pour les adversaires.
+const ALLIES = {
+  bompart: { name: 'Manu Bompart', role: 'Le Stratège : tire des notes de synthèse en rafale.', cry: 'ON A UN PLAN !' },
+  panache: { name: 'Mathilde Panache', role: 'La Présidente de groupe : motion de censure autour d’elle.', cry: 'MOTION DE CENSURE !' },
+  boyart: { name: 'Louis Boyart', role: 'Le Benjamin : fonce dans le tas.', cry: 'ON LACHE RIEN !' },
+};
+const ALLY_DUR = 20, CARD_EVERY = 50, CARD_LIFE = 18;
+
+// Estrades de meeting : une par bloc de 1100 px. Rester 1 s dessus déclenche un discours
+// qui dégage tous les opposants autour (les boss perdent 8 % de leurs PV). Recharge 30 s.
+const STAGE_CELL = 1100, STAGE_W = 180, STAGE_H = 96, STAGE_LIFT = 14, STAGE_R = 320, STAGE_CD = 30, STAGE_CHARGE = 1;
+function hash2(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function stageOf(cx, cy) {
+  if (cx === 0 && cy === 0) return { k: '0,0', x: 0, y: 330 };
+  return { k: cx + ',' + cy, x: cx * STAGE_CELL + 200 + hash2(cx, cy) * 700, y: cy * STAGE_CELL + 200 + hash2(cy + 7, cx - 3) * 700 };
+}
+function stagesAround(x, y, r) {
+  const out = [], c0 = Math.floor((x - r) / STAGE_CELL), c1 = Math.floor((x + r) / STAGE_CELL), r0 = Math.floor((y - r) / STAGE_CELL), r1 = Math.floor((y + r) / STAGE_CELL);
+  for (let cx = c0; cx <= c1; cx++) for (let cy = r0; cy <= r1; cy++) out.push(stageOf(cx, cy));
+  return out;
+}
+function stageAt(x, y) {
+  const st = stageOf(Math.floor(x / STAGE_CELL), Math.floor(y / STAGE_CELL));
+  return Math.abs(x - st.x) < STAGE_W / 2 && Math.abs(y - st.y) < STAGE_H / 2 ? st : null;
+}
+const stageReady = st => (G.stageCd[st.k] || 0) <= G.time;
+
 const MODES = {
   eclair: { name: 'Meeting éclair', dur: 180, bosses: [[90, 'bardelune'], [135, 'zemoir'], [180, 'magnat']] },
   campagne: { name: 'Campagne complète', dur: 600, bosses: [[90, 'bardelune'], [180, 'zemoir'], [270, 'lapeine'], [360, 'bardelune'], [450, 'zemoir'], [530, 'lapeine'], [600, 'magnat']] },
@@ -132,7 +160,7 @@ function startGame(mode) {
   P = { x: 0, y: 0, r: 14, face: 1, inv: 0, hp: 0, xp: 0, lvl: 1, next: xpNext(1), weapons: { verbe: 1 }, passives: {}, trail: 0 };
   G = {
     mode, time: 0, kills: 0, voix: 0, enemies: [], shots: [], eshots: [], pickups: [], zones: [], fx: [], fly: [], parts: [], texts: [],
-    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 50, bi: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
+    wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 50, bi: 0, allies: [], nextCard: 35, stageCd: {}, charge: 0, lift: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
   };
   G.S = stats(); P.hp = G.S.maxHp;
   $('#hud').hidden = false;
@@ -267,6 +295,67 @@ function hurtPlayer(d) {
   sfx('hurt'); vibrate(35);
   if (G.time - G.lastQuote > 8) { G.lastQuote = G.time; addText(P.x, P.y - 44, 'LA REPUBLIQUE, C\'EST MOI !', '#ffc93c', 1.6, 9); }
   if (P.hp <= 0) { P.hp = 0; endGame(false); }
+}
+
+// ───────── Estrade et renforts ─────────
+function discours(st) {
+  G.charge = 0; G.stageCd[st.k] = G.time + STAGE_CD;
+  let n = 0;
+  for (const e of G.enemies) {
+    if (e.dead || Math.hypot(e.x - P.x, e.y - P.y) > STAGE_R) continue;
+    if (e.d.boss) hurt(e, e.max * 0.08 / G.S.dmgMul, 0, 0);
+    else { hurt(e, 1e6, 0, 0, true); n++; }
+  }
+  G.fx.push({ k: 'ring', x: P.x, y: P.y, r: STAGE_R, t: 0.5, T: 0.5 }, { k: 'ring', x: P.x, y: P.y, r: STAGE_R * 0.6, t: 0.35, T: 0.35 });
+  addText(P.x, P.y - 70, pick(['DISCOURS !', 'LA 6E REPUBLIQUE !', 'RESISTANCE !', 'ON VA GAGNER !']), '#ffc93c', 1.6, 12);
+  if (n) addText(P.x, P.y - 52, `${n} DEGAGES`, '#22e3ff', 1.4, 9);
+  G.shake = 0.35; sfx('win'); vibrate([40, 30, 80]);
+}
+function summonAlly() {
+  const free = Object.keys(ALLIES).filter(id => !G.allies.some(a => a.type === id));
+  if (!free.length) { G.allies.forEach(a => a.t = ALLY_DUR); return; }
+  const type = pick(free), d = ALLIES[type], img = spr(type, 2);
+  G.allies.push({ type, d, img, x: P.x + rnd(-40, 40), y: P.y + 60, t: ALLY_DUR, cd: 0.5, dash: 0, vx: 0, vy: 0, hit: new Set(), face: 1, slot: G.allies.length });
+  banner('RENFORT !', `${noAcc(d.name).toUpperCase()} REJOINT LE MEETING`);
+  addText(P.x, P.y - 60, d.cry, '#ff4fa3', 1.6, 10);
+  sfx('level'); vibrate([30, 30, 30]);
+}
+function updateAllies(dt) {
+  const pw = 1 + G.time / 300;
+  for (const a of G.allies) {
+    a.t -= dt; a.cd -= dt;
+    if (a.dash > 0) {
+      a.dash -= dt; a.x += a.vx * dt; a.y += a.vy * dt;
+      query(a.x, a.y, 34, e => { if (e.dead || a.hit.has(e) || Math.hypot(e.x - a.x, e.y - a.y) > e.d.r + 18) return; a.hit.add(e); hurt(e, 30 * pw, a.vx * 0.9, a.vy * 0.9); });
+    } else {
+      // Suit Jean-Luc, un peu en retrait, chacun à sa place.
+      const ang = G.time * 0.8 + a.slot * TAU / 3, tx = P.x + Math.cos(ang) * 80, ty = P.y + Math.sin(ang) * 55;
+      const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
+      if (d > 700) { a.x = tx; a.y = ty; }
+      else if (d > 4) { const v = Math.min(d, 230 * dt * (d > 150 ? 2 : 1)); a.x += dx / d * v; a.y += dy / d * v; if (Math.abs(dx) > 3) a.face = Math.sign(dx); }
+    }
+    if (a.cd > 0) continue;
+    if (a.type === 'bompart') {
+      const tgt = nearBoss(520) || nearest(a.x, a.y, 480);
+      a.cd = 0.35;
+      if (tgt) {
+        const ang = Math.atan2(tgt.y - a.y, tgt.x - a.x);
+        G.shots.push({ k: 'verbe', ally: true, x: a.x, y: a.y - 8, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, life: 1, dmg: 15 * pw, pierce: 2, hit: new Set() });
+        a.face = Math.sign(tgt.x - a.x) || a.face;
+      }
+    } else if (a.type === 'panache') {
+      a.cd = 1.4;
+      query(a.x, a.y, 140, e => { if (e.dead) return; const dx = e.x - a.x, dy = e.y - a.y, d = Math.hypot(dx, dy) || 1; if (d < 140 + e.d.r * 0.5) hurt(e, 34 * pw, dx / d * 420, dy / d * 420); });
+      G.fx.push({ k: 'ring', x: a.x, y: a.y, r: 140, t: 0.3, T: 0.3, c: '255,79,163' });
+    } else if (a.type === 'boyart') {
+      const tgt = nearest(a.x, a.y, 380);
+      a.cd = 1.1;
+      if (tgt) { const dx = tgt.x - a.x, dy = tgt.y - a.y, d = Math.hypot(dx, dy) || 1; a.vx = dx / d * 520; a.vy = dy / d * 520; a.dash = Math.min(0.55, d / 520 + 0.15); a.hit.clear(); a.face = Math.sign(dx) || a.face; }
+    }
+  }
+  const before = G.allies.length;
+  G.allies = G.allies.filter(a => a.t > 0);
+  if (G.allies.length < before) addText(P.x, P.y - 52, 'MERCI LES CAMARADES !', '#22e3ff', 1.2, 8);
 }
 
 // ───────── Armes ─────────
@@ -410,6 +499,20 @@ function step(dt) {
     });
   }
 
+  // Estrade
+  const st = stageAt(P.x, P.y);
+  G.lift += ((st ? STAGE_LIFT : 0) - G.lift) * Math.min(1, dt * 14);
+  if (st && stageReady(st)) { G.charge += dt; if (G.charge >= STAGE_CHARGE) discours(st); }
+  else G.charge = Math.max(0, G.charge - dt * 2);
+
+  // Renforts
+  if (t >= G.nextCard && !G.pickups.some(p => p.k === 'carte')) {
+    G.nextCard = t + CARD_EVERY;
+    const a = rnd(0, TAU), d = rnd(220, 320);
+    G.pickups.push({ x: P.x + Math.cos(a) * d, y: P.y + Math.sin(a) * d, k: 'carte', v: 0, mag: false, sp: 0, life: CARD_LIFE });
+  }
+  updateAllies(dt);
+
   // Armes
   for (const id in G.wt) G.wt[id] -= dt;
   for (const [id, L] of Object.entries(P.weapons)) WEAP[id](L, S, dt);
@@ -459,11 +562,13 @@ function step(dt) {
   // Voix
   for (const p of G.pickups) {
     const dx = P.x - p.x, dy = P.y - p.y, d = Math.hypot(dx, dy) || 1;
-    if (!p.mag && d < S.magnet) p.mag = true;
+    if (p.k === 'carte') { p.life -= dt; if (p.life <= 0) p.got = true; }
+    else if (!p.mag && d < S.magnet) p.mag = true;
     if (p.mag) { p.sp += dt * 700; const v = Math.min(d, (360 + p.sp) * dt); p.x += dx / d * v; p.y += dy / d * v; }
     if (d < P.r + 10) {
       p.got = true;
-      if (p.k === 'soin') { P.hp = Math.min(S.maxHp, P.hp + 30); addText(P.x, P.y - 40, '+30 PV', '#7dff8a', 0.9, 9); sfx('buy'); }
+      if (p.k === 'carte') summonAlly();
+      else if (p.k === 'soin') { P.hp = Math.min(S.maxHp, P.hp + 30); addText(P.x, P.y - 40, '+30 PV', '#7dff8a', 0.9, 9); sfx('buy'); }
       else gainXP(p.v);
     }
   }
@@ -623,6 +728,9 @@ function render() {
     ctx.fillText('PLACE DE LA REPUBLIQUE', 0, 160);
   }
 
+  // Estrades
+  for (const st of stagesAround(P.x, P.y, Math.max(hw, hh) + STAGE_W)) if (vis(st.x, st.y)) drawStage(st);
+
   // Aura
   if (G.auraR) {
     const pulse = 1 + Math.sin(G.time * 6) * 0.03;
@@ -640,6 +748,7 @@ function render() {
   for (const p of G.pickups) {
     if (!vis(p.x, p.y)) continue;
     if (p.k === 'soin') { drawSandwich(p.x, p.y + Math.sin(G.time * 5) * 2); continue; }
+    if (p.k === 'carte') { if (p.life > 4 || Math.floor(G.time * 8) % 2) drawCard(p.x, p.y + Math.sin(G.time * 4) * 4); continue; }
     const img = p.k === 'urne' ? spr('urne', 3) : spr('bulletin', p.k === 'b5' ? 3 : 2);
     ctx.drawImage(img, p.x - img.width / 2, p.y - img.height / 2 + Math.sin(G.time * 5 + p.x) * 2);
   }
@@ -648,25 +757,42 @@ function render() {
     if (!!e.d.boss !== pass || !vis(e.x, e.y)) continue;
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(e.x - e.w * 0.3, e.y + e.h / 2 - 4, e.w * 0.6, 5);
     const img = e.flash > 0 ? spr(e.type, e.d.scale, 'white') : e.img;
-    const bob = Math.sin(G.time * 10 + e.x * 0.1) > 0 ? 0 : 2;
+    const bob = (Math.sin(G.time * 10 + e.x * 0.1) > 0 ? 0 : 2) + (stageAt(e.x, e.y) ? STAGE_LIFT : 0);
     if (e.x > P.x) { ctx.save(); ctx.translate(e.x, 0); ctx.scale(-1, 1); ctx.drawImage(img, -e.w / 2, e.y - e.h / 2 - bob); ctx.restore(); }
     else ctx.drawImage(img, e.x - e.w / 2, e.y - e.h / 2 - bob);
   }
   // Joueur
   const blink = P.inv > 0 && Math.floor(G.time * 20) % 2;
-  const pimg = blink ? spr('jlm', 2, 'white') : spr('jlm', 2);
-  ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(P.x - 14, P.y + 22, 28, 5);
-  if (P.face < 0) { ctx.save(); ctx.translate(P.x, 0); ctx.scale(-1, 1); ctx.drawImage(pimg, -pimg.width / 2, P.y - pimg.height / 2); ctx.restore(); }
-  else ctx.drawImage(pimg, P.x - pimg.width / 2, P.y - pimg.height / 2);
-  ctx.fillStyle = '#000'; ctx.fillRect(P.x - 22, P.y + 30, 44, 6);
-  ctx.fillStyle = P.hp / G.S.maxHp > 0.3 ? '#ff2d3b' : '#ffc93c'; ctx.fillRect(P.x - 21, P.y + 31, 42 * clamp(P.hp / G.S.maxHp, 0, 1), 4);
+  const pimg = blink ? spr('jlm', 2, 'white') : spr('jlm', 2), ph = pimg.height, py = P.y - G.lift;
+  ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(P.x - 18, P.y + ph / 2 - 8, 36, 6);
+  if (G.charge > 0) {
+    ctx.strokeStyle = '#ffc93c'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(P.x, py, 46, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(G.charge / STAGE_CHARGE, 0, 1)); ctx.stroke();
+  }
+  if (P.face < 0) { ctx.save(); ctx.translate(P.x, 0); ctx.scale(-1, 1); ctx.drawImage(pimg, -pimg.width / 2, py - ph / 2 - 6); ctx.restore(); }
+  else ctx.drawImage(pimg, P.x - pimg.width / 2, py - ph / 2 - 6);
+  ctx.fillStyle = '#000'; ctx.fillRect(P.x - 24, py + ph / 2 - 2, 48, 6);
+  ctx.fillStyle = P.hp / G.S.maxHp > 0.3 ? '#ff2d3b' : '#ffc93c'; ctx.fillRect(P.x - 23, py + ph / 2 - 1, 46 * clamp(P.hp / G.S.maxHp, 0, 1), 4);
+  // Alliés
+  ctx.textAlign = 'center';
+  for (const a of G.allies) {
+    const ay = a.y - (stageAt(a.x, a.y) ? STAGE_LIFT : 0), blinkA = a.t < 3 && Math.floor(G.time * 8) % 2;
+    if (blinkA) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(a.x - 12, a.y + a.img.height / 2 - 4, 24, 5);
+    if (a.face < 0) { ctx.save(); ctx.translate(a.x, 0); ctx.scale(-1, 1); ctx.drawImage(a.img, -a.img.width / 2, ay - a.img.height / 2); ctx.restore(); }
+    else ctx.drawImage(a.img, a.x - a.img.width / 2, ay - a.img.height / 2);
+    ctx.font = '7px "Press Start 2P"'; ctx.fillStyle = '#140c1c'; ctx.fillText(noAcc(a.d.name).toUpperCase(), a.x + 1, ay - a.img.height / 2 - 5);
+    ctx.fillStyle = '#ff4fa3'; ctx.fillText(noAcc(a.d.name).toUpperCase(), a.x, ay - a.img.height / 2 - 6);
+    ctx.fillStyle = '#000'; ctx.fillRect(a.x - 16, a.y + a.img.height / 2 + 2, 32, 4);
+    ctx.fillStyle = '#22e3ff'; ctx.fillRect(a.x - 15, a.y + a.img.height / 2 + 3, 30 * a.t / ALLY_DUR, 2);
+  }
   // Hologrammes
   const hol = spr('jlm', 1, 'holo');
   for (const [x, y] of G.holoPos) ctx.drawImage(hol, x - hol.width / 2, y - hol.height / 2);
   // Projectiles
   ctx.textAlign = 'center';
   for (const s of G.shots) {
-    if (s.k === 'verbe') { ctx.font = '16px "Press Start 2P"'; ctx.fillStyle = '#ff2d3b'; ctx.fillText('!', s.x + 2, s.y + 8); ctx.fillStyle = '#ffc93c'; ctx.fillText('!', s.x, s.y + 6); }
+    if (s.k === 'verbe') { ctx.font = '16px "Press Start 2P"'; ctx.fillStyle = s.ally ? '#7d3cff' : '#ff2d3b'; ctx.fillText('!', s.x + 2, s.y + 8); ctx.fillStyle = s.ally ? '#22e3ff' : '#ffc93c'; ctx.fillText('!', s.x, s.y + 6); }
     else { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.fillStyle = '#fff6e9'; ctx.fillRect(-9, -6, 18, 12); ctx.fillStyle = '#ff2d3b'; ctx.fillRect(-6, -3, 12, 2); ctx.fillRect(-6, 1, 8, 2); ctx.restore(); }
   }
   ctx.font = '9px "Press Start 2P"';
@@ -684,7 +810,7 @@ function render() {
       ctx.fillStyle = `rgba(255,246,233,${k})`; ctx.font = '14px "Press Start 2P"';
       ctx.fillText('!!!', P.x + f.f * f.w * (1 - k * 0.5), P.y + 6);
     } else {
-      ctx.strokeStyle = `rgba(255,201,60,${k})`; ctx.lineWidth = 4;
+      ctx.strokeStyle = `rgba(${f.c || '255,201,60'},${k})`; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (1.2 - k * 0.4), 0, TAU); ctx.stroke();
     }
   }
@@ -704,6 +830,13 @@ function render() {
 
   // Joystick (écran)
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (!G.modal) {
+    const card = G.pickups.find(p => p.k === 'carte');
+    if (card) edgeArrow(card.x, card.y, '#ff4fa3', 'RENFORT');
+    let best = null, bd = 1600;
+    for (const st of stagesAround(P.x, P.y, 1600)) { const d = Math.hypot(st.x - P.x, st.y - P.y); if (d < bd && stageReady(st)) { bd = d; best = st; } }
+    if (best) edgeArrow(best.x, best.y, '#ffc93c', 'ESTRADE');
+  }
   if (joy.active && !G.modal) {
     ctx.strokeStyle = 'rgba(34,227,255,0.5)'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 55, 0, TAU); ctx.stroke();
@@ -713,6 +846,47 @@ function render() {
 }
 
 // Sandwich de soin (pain, jambon, salade) dessiné en pixels
+function drawStage(st) {
+  const ready = stageReady(st), W = STAGE_W, H = STAGE_H, x = st.x - W / 2, y = st.y - H / 2 - STAGE_LIFT, F = 26;
+  // Façade (volume), plateau, marches
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x + 6, y + H + F - 4, W, 10);
+  ctx.fillStyle = '#2a1150'; ctx.fillRect(x, y + H, W, F);
+  ctx.fillStyle = ready ? '#ff2d3b' : '#6b2a3a'; ctx.fillRect(x + 8, y + H + 4, W - 16, F - 8);
+  ctx.font = '8px "Press Start 2P"'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff6e9'; ctx.fillText('6E REPUBLIQUE', st.x, y + H + 15);
+  ctx.fillStyle = ready ? '#4b2392' : '#2f1b52'; ctx.fillRect(x, y, W, H);
+  ctx.fillStyle = ready ? '#5a2cab' : '#36205e'; for (let i = 1; i < 5; i++) ctx.fillRect(x, y + i * H / 5, W, 2);
+  ctx.fillStyle = '#1e0d3a'; ctx.fillRect(x + W / 2 - 22, y + H + F, 44, 6); ctx.fillRect(x + W / 2 - 30, y + H + F + 6, 60, 6);
+  // Pupitre
+  ctx.fillStyle = '#140c1c'; ctx.fillRect(st.x - 13, y - 4, 26, 24);
+  ctx.fillStyle = '#7d3cff'; ctx.fillRect(st.x - 11, y - 2, 22, 20);
+  ctx.fillStyle = '#ff2d3b'; ctx.font = '12px "Press Start 2P"'; ctx.fillText('φ', st.x, y + 14);
+  // Contour : prêt (pulsation) ou recharge
+  if (ready) {
+    ctx.strokeStyle = `rgba(255,201,60,${0.55 + 0.45 * Math.sin(G.time * 6)})`; ctx.lineWidth = 3; ctx.strokeRect(x - 2, y - 2, W + 4, H + F + 4);
+    ctx.font = '8px "Press Start 2P"'; ctx.fillStyle = '#ffc93c'; ctx.fillText('MONTE !', st.x, y - 10);
+  } else {
+    ctx.font = '9px "Press Start 2P"'; ctx.fillStyle = '#a99bc9'; ctx.fillText(Math.ceil(G.stageCd[st.k] - G.time) + 's', st.x, y - 10);
+  }
+}
+function drawCard(x, y) {
+  ctx.fillStyle = 'rgba(255,79,163,0.25)'; ctx.beginPath(); ctx.arc(x, y, 26 + Math.sin(G.time * 6) * 3, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#140c1c'; ctx.fillRect(x - 15, y - 11, 30, 22);
+  ctx.fillStyle = '#ff2d3b'; ctx.fillRect(x - 13, y - 9, 26, 18);
+  ctx.fillStyle = '#fff6e9'; ctx.fillRect(x - 10, y + 3, 20, 2);
+  ctx.font = '10px "Press Start 2P"'; ctx.textAlign = 'center'; ctx.fillText('φ', x, y + 1);
+}
+// Flèche au bord de l'écran vers un point du monde hors champ.
+function edgeArrow(wx, wy, col, label) {
+  const sx = VW / 2 + (wx - P.x) * ZOOM, sy = VH / 2 + (wy - P.y) * ZOOM, m = 34, top = 150;
+  if (sx > m && sx < VW - m && sy > top && sy < VH - m) return;
+  const ang = Math.atan2(sy - VH / 2, sx - VW / 2);
+  const x = clamp(sx, m, VW - m), y = clamp(sy, top, VH - m);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.font = '7px "Press Start 2P"'; ctx.textAlign = 'center'; ctx.fillStyle = col;
+  ctx.fillText(label, clamp(x - Math.cos(ang) * 30, 34, VW - 34), y - Math.sin(ang) * 22 + 3);
+}
 function drawSandwich(x, y) {
   const c = [['#140c1c', -11, -8, 22, 16], ['#e0a14a', -10, -7, 20, 5], ['#7dff8a', -10, -2, 20, 2], ['#ff8fa6', -10, 0, 20, 3], ['#e0a14a', -10, 3, 20, 4], ['#fff6e9', -6, -6, 3, 1], ['#fff6e9', 2, -6, 3, 1]];
   for (const [f, a, b, w, h] of c) { ctx.fillStyle = f; ctx.fillRect(x + a, y + b, w, h); }
