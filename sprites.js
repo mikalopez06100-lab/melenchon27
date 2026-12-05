@@ -301,6 +301,26 @@ const SPRITES = {
     ],
   },
 
+  arno: {
+    name: 'Bernard Arnô, l’Empereur du Luxe',
+    pal: { N: '#17213d', n: '#0c1226', U: '#8a5a24', P: '#17213d' },
+    rows: [
+      '......KKKKKKKK......',
+      '.....KWWWWWWWWK.....',
+      '....KWWwSSSSwWWK....',
+      '....KWSSSSSSSSWK....',
+      '....KSSSSSSSSSSK....',
+      '....KSwwSSSSwwSK....',
+      '....KSKAKSSKAKSK....',
+      '....KSSSSsSSSSSK....',
+      '....KSSSSssSSSSK....',
+      '....KSSSMMMMSSSK....',
+      '....KsSSSSSSKSsK....',
+      '.....KsSSSSSSsK.....',
+      ...BODY_SUIT,
+    ],
+  },
+
   // ───────── COLLECTABLES ─────────
   bulletin: {
     name: 'Bulletin (1 voix)',

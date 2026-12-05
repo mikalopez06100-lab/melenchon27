@@ -12,16 +12,21 @@ const noAcc = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const fmt = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 // Vibration : l'API standard sur Android. Safari iPhone l'ignore ; depuis iOS 18, basculer un
 // interrupteur natif (<input type="checkbox" switch>) déclenche un léger retour haptique : on s'en sert.
-let hapticEl = null;
+// iPhone : Safari n'expose pas navigator.vibrate. Seule astuce connue (iOS 18+) : « cliquer »
+// un interrupteur <input switch>, ce qui produit un retour haptique… mais UNIQUEMENT pendant un
+// geste de l'utilisateur (toucher qui se termine, clic). Un événement de jeu (estrade, coup)
+// ne peut donc pas vibrer tout seul : on le met en attente et on le joue au prochain toucher.
 function iosHaptic() {
-  if (!hapticEl) {
-    hapticEl = document.createElement('label');
-    hapticEl.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0';
-    hapticEl.innerHTML = '<input type="checkbox" switch>';
-    document.body.appendChild(hapticEl);
-  }
-  hapticEl.click();
+  const label = document.createElement('label'); label.ariaHidden = 'true'; label.style.display = 'none';
+  const input = document.createElement('input'); input.type = 'checkbox'; input.setAttribute('switch', '');
+  label.appendChild(input); document.head.appendChild(label); label.click(); label.remove();
 }
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let hapticPending = 0;
+const inGesture = () => !!(navigator.userActivation && navigator.userActivation.isActive);
+if (IOS) for (const ev of ['touchend', 'pointerdown', 'click']) addEventListener(ev, () => {
+  if (hapticPending && performance.now() - hapticPending < 1500) { hapticPending = 0; try { iosHaptic(); } catch (e) {} }
+}, { capture: true, passive: true });
 // Android : chaque appel à navigator.vibrate annule la vibration en cours. Sans garde-fou,
 // le petit « bzz » d'un coup reçu ou d'une montée de niveau effaçait aussitôt la grosse
 // secousse de l'estrade. On ignore donc un motif plus court tant qu'un plus long tourne,
@@ -37,10 +42,8 @@ const vibrate = (p, force) => {
       vibEnd = now + len; vibLen = len;
       navigator.vibrate(pat);
     }
-    else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
-      // Un coup par impulsion du motif (au plus 3), espacés comme le motif.
-      const pulses = Array.isArray(p) ? p.filter((_, i) => i % 2 === 0).slice(0, 3) : [p];
-      let at = 0; pulses.forEach((d, i) => { setTimeout(iosHaptic, at); at += d + (Array.isArray(p) ? p[i * 2 + 1] || 0 : 0); });
+    else if (IOS) {
+      if (force || inGesture()) iosHaptic(); else hapticPending = performance.now();
     }
   } catch (e) {}
 };
@@ -116,7 +119,9 @@ const ENEMIES = {
   retaillo: { name: 'Bruno Retaillo', hp: 2800, speed: 60, dmg: 22, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti rétablir l’ordre ailleurs.' },
   lezard: { name: 'David Lézard', hp: 2400, speed: 72, dmg: 20, xp: 50, scale: 4, r: 34, boss: true, out: 'Reparti bronzer sur la Croisette.' },
   glucks: { name: 'Raphaël Glucksmou', hp: 900, speed: 58, dmg: 6, xp: 30, scale: 4, r: 34, boss: true, nul: true, out: 'Reparti écrire une tribune.' },
-  magnat: { name: 'Le Magnat des Médias', hp: 4200, speed: 62, dmg: 30, xp: 50, scale: 4, r: 34, boss: true, final: true, out: 'Zappé.' },
+  magnat: { name: 'Le Magnat des Médias', hp: 4200, speed: 62, dmg: 30, xp: 50, scale: 4, r: 34, boss: true, out: 'Zappé.' },
+  // Le plus gros boss du jeu : boss final de la Campagne.
+  arno: { name: 'Bernard Arnô', hp: 7000, speed: 55, dmg: 34, xp: 80, scale: 5, r: 42, boss: true, out: 'Délocalisé.' },
 };
 const MOB_OUT = {
   troll: ['SIGNALE !', 'MASQUE !', 'COMPTE SUSPENDU !', 'BLOQUE !', 'RATIO !'],
@@ -127,6 +132,11 @@ const MOB_OUT = {
 // ───────── Répliques (parodie) ─────────
 // Bulles au-dessus des personnages. Texte en capitales sans accents (police pixel).
 const QUIPS = {
+  arno: {
+    intro: 'BONJOUR. JE RACHETE LE MEETING.',
+    say: ['UN PETIT SAC ?', 'TAXE ZUCMAN ? JAMAIS !', 'JE PARS EN BELGIQUE', 'TOUT A UN PRIX', 'C EST DE LA MAROQUINERIE', 'COLLECTION PRINTEMPS-ETE', 'MOI, JE CREE DE LA VALEUR', 'MES AVOCATS VOUS APPELLERONT'],
+    out: ['Délocalisé.', 'Parti en Belgique.', 'Exilé fiscalement.', 'Racheté par lui-même.'],
+  },
   troll: ['SOURCE ?', 'LOL', 'T AS LU L ARTICLE ?', 'PREMIER !', 'JE DIS CA JE DIS RIEN', 'POUCE ROUGE', 'FAKE !', '+1'],
   skin: ['GRRR', 'BAGARRE !', 'QUI TU REGARDES ?', 'JE SAIS PAS LIRE MAIS JE VOTE', 'OU EST MON BOMBER ?'],
   chroniqueur: ['ON NE PEUT PLUS RIEN DIRE !', 'JE DIS CE QUE JE PENSE', 'C EST UN SCANDALE', 'APRES LA PUB', 'QUATRE HEURES D ANTENNE !', 'DEBAT ? QUEL DEBAT ?'],
@@ -309,12 +319,12 @@ const stageReady = st => (G.stageCd[st.k] || 0) <= G.time;
 const MODES = {
   // Meeting : partie express, on tient 1:30 et c'est gagné (Glucksmou + un boss tiré au sort).
   eclair: { name: 'Meeting', dur: 90, timeWin: true, bosses: [[20, 'glucks'], [50, '?']] },
-  // Campagne : 3 min, La Peine + deux boss tirés au sort, puis le Magnat à abattre (voir bossPlan).
-  campagne: { name: 'Campagne', dur: 180, bosses: [[25, 'glucks'], [55, '?'], [95, '?'], [135, '?'], [180, 'magnat']] },
+  // Campagne : 3 min, La Peine + deux boss tirés au sort, le Magnat, puis Bernard Arnô à abattre (voir bossPlan).
+  campagne: { name: 'Campagne', dur: 180, bosses: [[25, 'glucks'], [55, '?'], [90, '?'], [120, '?'], [150, 'magnat'], [180, 'arno']] },
   // Présidentielle : sans fin, et pas de victoire possible… pour l'instant.
   infini: { name: 'Présidentielle', dur: 0, bosses: null },
 };
-let CAMP_BOSS = 1.1, CAMP_MAGNAT = 1.35, CAMP_SPAWN = 1.3;
+let CAMP_BOSS = 1.1, CAMP_MAGNAT = 1.1, CAMP_ARNO = 0.65, CAMP_SPAWN = 1.3;
 const xpNext = l => Math.round(2 + l * 2.5 + Math.pow(l, 1.5));
 
 // ───────── État ─────────
@@ -347,7 +357,7 @@ function startGame(mode) {
   hideAll();
   P = { x: 0, y: 0, r: 14, face: 1, inv: 0, hp: 0, xp: 0, lvl: 1, next: xpNext(1), weapons: { verbe: 1 }, passives: {}, trail: 0 };
   G = {
-    mode, time: 0, kills: 0, voix: 0, enemies: [], shots: [], eshots: [], pickups: [], zones: [], fx: [], fly: [], parts: [], texts: [],
+    mode, time: 0, kills: 0, voix: 0, enemies: [], shots: [], eshots: [], hazards: [], pickups: [], zones: [], fx: [], fly: [], parts: [], texts: [],
     wt: {}, holoA: 0, holoPos: [], auraR: 0, spawnAcc: 0, nextWave: 18, bi: 0, bosses: bossPlan(mode), score: 0, combo: 0, bossKills: 0, allies: [], nextCard: 20, bubbles: [], nextQuip: 6, stageCd: {}, charge: 0, lift: 0, pending: 0, modal: null, over: false, shake: 0, lastQuote: -99, winAt: 0,
   };
   G.S = stats(); P.hp = G.S.maxHp;
@@ -419,10 +429,12 @@ function spawnBoss(type, hpMul = 1) {
   const nul = ENEMIES[type].nul;
   banner(nul ? 'ALERTE ?' : 'ALERTE', `${noAcc(ENEMIES[type].name).toUpperCase()} ${nul ? 'ESSAIE D ENTRER EN SCENE' : 'ENTRE EN SCENE'}`);
   say(e, QUIPS[type].intro, 3);
-  if (nul) { say(P, 'LUI ? SERIEUSEMENT ?', 2.4); sfx('pick'); return; }
+  if (nul) { say(P, 'LUI ? SERIEUSEMENT ?', 2.4); sfx('pick'); return e; }
   sfx('boss'); vibrate([60, 40, 60]);
+  if (type === 'arno') { G.shake = 0.5; say(P, pick(['LE VOILA, LE VRAI PATRON !', 'ON VA LE TAXER, CELUI-LA !', 'L ARGENT N ACHETE PAS LE PEUPLE !']), 2.6); }
   // Un camarade accourt à chaque boss.
   if (G.allies.length < 2) G.allyAt = G.time + 1.8;
+  return e;
 }
 function bossAI(e, dt, ux, uy) {
   e.ai -= dt;
@@ -478,6 +490,23 @@ function bossAI(e, dt, ux, uy) {
         else { e.phase = 1; e.hide = 1.3; e.ai = 1.3; addText(e.x, e.y - e.h / 2 - 8, 'CAMOUFLAGE !', '#3fae4a', 1, 10); }
       }
       break;
+    case 'arno': {
+      // Salve de sacs de luxe, et une fois sur trois une « vente privée » : des sacs tombent du ciel
+      // sur des zones marquées au sol autour de Jean-Luc (1,1 s pour s'écarter).
+      e.n = (e.n || 0) + 1;
+      const rage = e.hp < e.max * 0.5;
+      if (e.n % 3 === 0) {
+        e.ai = 2.4;
+        for (let i = 0; i < (rage ? 9 : 7); i++) G.hazards.push({ x: P.x + (i ? rnd(-200, 200) : 0), y: P.y + (i ? rnd(-200, 200) : 0), r: 46, t: 1.1, T: 1.1, dmg: 13 });
+        say(e, pick(['VENTE PRIVEE !', 'SOLDES ? JAMAIS. CADEAU !', 'NOUVELLE COLLECTION !']), 1.6);
+      } else {
+        e.ai = rage ? 1.6 : 2.2;
+        const a0 = Math.atan2(P.y - e.y, P.x - e.x), n = rage ? 7 : 5;
+        for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * 0.22; G.eshots.push({ k: 'sac', x: e.x, y: e.y - 10, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, rot: 0, life: 4, dmg: 9 }); }
+        addText(e.x, e.y - e.h / 2 - 8, pick(['CADEAU !', 'UN PETIT SAC ?', 'MAROQUINERIE !']), '#e0b860', 1, 10);
+      }
+      break;
+    }
     case 'magnat':
       e.ai = 3.2;
       if (G.enemies.length < 420) for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + rnd(0, 1); makeEnemy('chroniqueur', e.x + Math.cos(a) * 80, e.y + Math.sin(a) * 80, hm); }
@@ -521,7 +550,7 @@ function degage(e) {
     banner(e.desist ? 'DESISTEMENT !' : 'DEGAGE !', noAcc(e.desist ? 'S’est désisté… en faveur de personne.' : pick(QUIPS[e.type].out)).toUpperCase());
     say(P, e.d.nul ? pick(['MEME PAS EU BESOIN DE FORCER', 'IL ETAIT LA, LUI ?', 'TROP FACILE']) : pick(QUIPS.jlmBoss), 2);
     sfx('win'); vibrate([80, 50, 80]); G.shake = 0.3;
-    if (e.d.final && MODES[G.mode].dur) G.winAt = G.time + 1.6;
+    if (e.final && MODES[G.mode].dur) G.winAt = G.time + 1.6;
   } else {
     drop(e.x, e.y, e.d.xp >= 5 ? 'b5' : 'b1');
     if (Math.random() < (e.type === 'chroniqueur' ? 0.04 : 0.006)) drop(e.x + 10, e.y, 'soin');
@@ -725,11 +754,14 @@ function step(dt) {
     // Boss légers au Meeting, costauds en Campagne (de plus en plus au fil des 3 min).
     while (G.bi < G.bosses.length && t >= G.bosses[G.bi][0]) {
       const k = G.bosses[G.bi][1];
-      spawnBoss(k, G.mode === 'eclair' ? 0.55 : k === 'magnat' ? CAMP_MAGNAT : CAMP_BOSS + t / 300); G.bi++;
+      const b = spawnBoss(k, G.mode === 'eclair' ? 0.55 : k === 'arno' ? CAMP_ARNO : k === 'magnat' ? CAMP_MAGNAT : CAMP_BOSS + t / 300); G.bi++;
+      if (b && G.bi === G.bosses.length && !M.timeWin) b.final = true; // le dernier boss du plan décide de la victoire
     }
+    // Campagne : 2 min pour abattre le boss final, sinon il a gagné (évite les parties sans fin).
+    if (!M.timeWin && M.dur && t >= M.dur + 120 && !G.winAt && !G.over) { G.lostTo = G.enemies.find(e => e.final && !e.dead); if (G.lostTo) endGame(false); }
     if (M.timeWin && t >= M.dur && !G.winAt) { G.winAt = t + 1.2; banner('MEETING REUSSI !', 'LA SALLE EST CONQUISE'); }
   } else if (t >= (G.bi + 1) * 90) {
-    const cyc = ['glucks', 'bardelune', 'lezard', 'zemoir', 'retaillo', 'lapeine', 'magnat'];
+    const cyc = ['glucks', 'bardelune', 'lezard', 'zemoir', 'retaillo', 'lapeine', 'magnat', 'arno'];
     spawnBoss(cyc[G.bi % cyc.length], 1 + Math.floor(G.bi / cyc.length) * 0.8 + G.bi * 0.08); G.bi++;
   }
   // Essaims
@@ -836,6 +868,14 @@ function step(dt) {
     if (Math.hypot(P.x - s.x, P.y - s.y) < P.r + 10 && P.inv <= 0 && !G.over) { hurtPlayer(s.dmg); s.life = 0; }
   }
   G.eshots = G.eshots.filter(s => s.life > 0);
+  for (const h of G.hazards) {
+    h.t -= dt;
+    if (h.t <= 0 && !h.done) {
+      h.done = 1; G.fx.push({ k: 'ring', x: h.x, y: h.y, r: h.r, t: 0.25, T: 0.25, c: '224,184,96' });
+      if (Math.hypot(P.x - h.x, P.y - h.y) < h.r + P.r * 0.5 && P.inv <= 0 && !G.over) hurtPlayer(h.dmg);
+    }
+  }
+  G.hazards = G.hazards.filter(h => h.t > -0.3);
 
   for (const z of G.zones) {
     z.t -= dt;
@@ -1003,8 +1043,9 @@ function endGame(win) {
   if (win) save.wins++;
   persist();
   sfx(win ? 'win' : 'lose'); vibrate(win ? [60, 40, 60, 40, 120] : 200);
-  $('#endTitle').textContent = win ? 'VICTOIRE !' : G.mode === 'infini' ? 'ELIMINE AU 1ER TOUR' : G.mode === 'eclair' ? 'MEETING ECOURTE' : 'FIN DE CAMPAGNE';
-  $('#endSub').textContent = win ? (G.mode === 'eclair' ? 'La salle est conquise. Prochaine étape : la Campagne.' : 'Le Magnat est zappé. La 6e République est proclamée.')
+  $('#endTitle').textContent = win ? 'VICTOIRE !' : G.lostTo ? 'IL A TOUT RACHETE' : G.mode === 'infini' ? 'ELIMINE AU 1ER TOUR' : G.mode === 'eclair' ? 'MEETING ECOURTE' : 'FIN DE CAMPAGNE';
+  $('#endSub').textContent = win ? (G.mode === 'eclair' ? 'La salle est conquise. Prochaine étape : la Campagne.' : 'Bernard Arnô est délocalisé. La 6e République est proclamée.')
+    : G.lostTo ? `${G.lostTo.d.name} a racheté le meeting, la salle et les militants. Il fallait l’abattre avant 5:00.`
     : G.mode === 'infini' ? 'La Présidentielle ne se gagne pas encore… mais combien de temps tiendras-tu ?' : 'Jean-Luc est à court d’arguments… pour cette fois.';
   $('#endGrade').textContent = grade(win, G.time);
   $('#endScore').innerHTML = `<b>${fmtPts(score)}</b> PTS${rank === 0 && top.length > 1 ? '<em>NOUVEAU RECORD !</em>' : ''}`;
@@ -1118,7 +1159,16 @@ function render() {
     else { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.fillStyle = '#fff6e9'; ctx.fillRect(-9, -6, 18, 12); ctx.fillStyle = '#ff2d3b'; ctx.fillRect(-6, -3, 12, 2); ctx.fillRect(-6, 1, 8, 2); ctx.restore(); }
   }
   ctx.font = '9px "Press Start 2P"';
+  for (const h of G.hazards) {
+    const k = clamp(1 - h.t / h.T, 0, 1);
+    if (h.t > 0) {
+      ctx.fillStyle = `rgba(224,184,96,${0.12 + 0.2 * k})`; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#e0b860'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(h.x, h.y, h.r * k, 0, TAU); ctx.stroke();
+      drawBag(h.x, h.y - 260 * (1 - k), 1.4); // le sac tombe
+    } else drawBag(h.x, h.y, 1.4);
+  }
   for (const s of G.eshots) {
+    if (s.k === 'sac') { s.rot += 0.25; drawBag(s.x, s.y, 1, Math.sin(s.rot) * 0.5); continue; }
     const w = s.txt.length * 9 + 6;
     ctx.fillStyle = s.home ? '#ff4fa3' : '#140c1c'; ctx.fillRect(s.x - w / 2, s.y - 9, w, 14);
     ctx.fillStyle = s.home ? '#140c1c' : '#ffc93c'; ctx.fillText(s.txt, s.x, s.y + 2);
@@ -1212,6 +1262,16 @@ function drawBubbles(sx, sy) {
     q.lines.forEach((l, i) => ctx.fillText(l, x, y + 4 + BUB_FONT + i * BUB_LH));
   }
   ctx.globalAlpha = 1;
+}
+
+// Sac de luxe en pixels (toile marron, motif doré, poignée)
+function drawBag(x, y, sc = 1, rot = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc);
+  ctx.fillStyle = '#140c1c'; ctx.fillRect(-10, -6, 20, 16); ctx.fillRect(-6, -12, 12, 3); ctx.fillRect(-7, -11, 2, 6); ctx.fillRect(5, -11, 2, 6);
+  ctx.fillStyle = '#8a5a24'; ctx.fillRect(-8, -4, 16, 12);
+  ctx.fillStyle = '#e0b860'; for (const [a, b] of [[-6, -2], [2, -2], [-2, 2], [-6, 5], [2, 5]]) ctx.fillRect(a, b, 3, 2);
+  ctx.fillStyle = '#c99a3a'; ctx.fillRect(-6, -11, 12, 1);
+  ctx.restore();
 }
 
 // Pavés en éventail (« queue de paon ») : demi-disques de 64 px empilés en quinconce,
@@ -1369,7 +1429,7 @@ function togglePause() {
   if (G.modal === 'pause') { G.modal = null; $('#pause').hidden = true; }
   else { G.modal = 'pause'; $('#pause').hidden = false; }
 }
-const canVib = !!navigator.vibrate || /iPhone|iPad|iPod/.test(navigator.userAgent);
+const canVib = !!navigator.vibrate || IOS;
 function setVib(off) { save.novib = off; persist(); document.querySelectorAll('.vibBtn').forEach(b => b.textContent = !canVib ? 'VIBRATION : NON DISPO' : off ? 'VIBRATION : NON' : 'VIBRATION : OUI'); }
 function setMute(m) { save.mute = m; persist(); document.querySelectorAll('.muteBtn').forEach(b => b.textContent = m ? 'SON : NON' : 'SON : OUI'); $('#bMute').textContent = m ? '×' : '♪'; }
 
