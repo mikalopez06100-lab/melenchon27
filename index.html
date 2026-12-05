@@ -61,6 +61,7 @@ button{font-family:'Press Start 2P';cursor:pointer;border:0;color:inherit;backgr
 #boss div{height:10px;border:2px solid #000;box-shadow:0 0 0 2px var(--rouge);background:#000;margin-top:6px}
 #boss i{display:block;height:100%;background:var(--rouge);width:100%}
 
+p.vibDiag{font-size:16px;color:var(--cyan);margin:-4px 0 8px;text-align:center}
 #banner{position:fixed;left:0;right:0;top:38%;text-align:center;pointer-events:none;opacity:0;font-family:'Press Start 2P'}
 #banner b{display:block;font-size:clamp(22px,6vw,40px);color:var(--or);text-shadow:4px 4px 0 var(--rouge)}
 #banner span{display:block;font-size:clamp(9px,2.4vw,13px);line-height:1.7;margin-top:12px;padding:0 16px;color:#fff;text-shadow:2px 2px 0 #000}
@@ -198,6 +199,7 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
     </div>
     <div class="row"><button class="big" id="bLb">CLASSEMENT</button><button class="big muteBtn">SON : OUI</button></div>
     <button class="big vibBtn">VIBRATION : OUI</button>
+    <p class="vibDiag"></p>
     <p class="px" id="menuVoix" style="font-size:9px;color:var(--or);margin-top:6px"></p>
     <p class="hint" id="installHint" hidden style="color:var(--or)">Pour l'installer sur l'iPhone : bouton Partager de Safari, puis « Sur l'écran d'accueil ».</p>
     <p class="hint">Sur une estrade, reste 1 s pour faire un discours · ramasse les cartes rouges pour appeler un renfort</p>
@@ -223,6 +225,7 @@ h2{font-family:'Press Start 2P';font-size:18px;color:var(--or);text-shadow:3px 3
     <button class="big hot" id="bResume">REPRENDRE</button>
     <button class="big muteBtn">SON : OUI</button>
     <button class="big vibBtn">VIBRATION : OUI</button>
+    <p class="vibDiag"></p>
     <button class="big" id="bQuit">ABANDONNER</button>
   </div>
 </section>

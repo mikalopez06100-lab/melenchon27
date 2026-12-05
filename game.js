@@ -31,7 +31,7 @@ if (IOS) for (const ev of ['touchend', 'pointerdown', 'click']) addEventListener
 // le petit « bzz » d'un coup reçu ou d'une montée de niveau effaçait aussitôt la grosse
 // secousse de l'estrade. On ignore donc un motif plus court tant qu'un plus long tourne,
 // et on allonge les impulsions trop brèves (sous ~50 ms, beaucoup de moteurs ne réagissent pas).
-let vibEnd = 0, vibLen = 0;
+let vibEnd = 0, vibLen = 0, vibLast = null;
 const vibrate = (p, force) => {
   try {
     if (save.novib && !force) return;
@@ -40,7 +40,7 @@ const vibrate = (p, force) => {
       const len = pat.reduce((a, b) => a + b, 0), now = performance.now();
       if (!force && now < vibEnd && len < vibLen) return;
       vibEnd = now + len; vibLen = len;
-      navigator.vibrate(pat);
+      vibLast = navigator.vibrate(pat);
     }
     else if (IOS) {
       if (force || inGesture()) iosHaptic(); else hapticPending = performance.now();
@@ -1470,7 +1470,19 @@ $('#bName').onclick = setName;
 document.querySelectorAll('#lbTabs button').forEach(b => b.onclick = () => showLeaderboard(b.dataset.lb));
 document.querySelectorAll('.back').forEach(b => b.onclick = showMenu);
 document.querySelectorAll('.muteBtn').forEach(b => b.onclick = () => { audio(); setMute(!save.mute); });
-document.querySelectorAll('.vibBtn').forEach(b => b.onclick = () => { if (!canVib) return; setVib(!save.novib); if (!save.novib) vibrate([120, 60, 120], true); });
+// Test + diagnostic : dit ce que le navigateur répond, pour savoir si le blocage vient du jeu,
+// du navigateur ou des réglages du téléphone.
+document.querySelectorAll('.vibBtn').forEach(b => b.onclick = () => {
+  const diag = b.nextElementSibling && b.nextElementSibling.classList.contains('vibDiag') ? b.nextElementSibling : null;
+  const show = t => { if (diag) diag.textContent = t; };
+  if (!canVib) return show('Ce navigateur ne gère pas la vibration (Firefox Android ne la gère plus : essaie Chrome).');
+  setVib(!save.novib);
+  if (save.novib) return show('Vibration coupée.');
+  if (!navigator.vibrate) { vibrate(0, true); return show('iPhone : vibre seulement sous iOS 18+, au toucher.'); }
+  vibLast = null; vibrate([200, 100, 200], true);
+  show(vibLast === true ? 'Le navigateur a accepté. Si rien ne vibre : réglages du téléphone (économie d’énergie, vibrations/retour haptique, mode silencieux).'
+    : vibLast === false ? 'Le navigateur a refusé la vibration (blocage du navigateur).' : 'Pas de réponse du navigateur.');
+});
 setVib(!!save.novib);
 $('#bMute').onclick = () => { audio(); setMute(!save.mute); };
 $('#bPause').onclick = togglePause;
